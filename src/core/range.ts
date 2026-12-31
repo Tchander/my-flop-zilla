@@ -1,9 +1,9 @@
-import { COMBO_COUNT, COMBO_HI, COMBO_LO, RANKS, rankOf, suitOf } from './cards.ts'
+import { COMBO_COUNT, COMBO_HI, COMBO_LO, RANKS, comboIndex, rankOf, suitOf, type Card } from './cards.ts'
 import { HAND_RANKING } from './ranking.ts'
 
 /**
  * Диапазон — вес от 0 до 1 для каждой из 1326 комбинаций.
- * Интерфейс версии 1 ставит только 0 и 1, но расчёты уже учитывают дробные веса.
+ * Вес 0,5 значит, что рука входит в диапазон в половине случаев.
  */
 export type Range = Float64Array
 
@@ -69,5 +69,20 @@ export function topRange(percent: number): Range {
     setCell(range, cell, 1)
     taken += size
   }
+  return range
+}
+
+/** Копия диапазона без комбинаций, в которых есть хотя бы одна из этих карт. */
+export function withoutCards(range: Range, cards: readonly Card[]): Range {
+  if (cards.length === 0) return range
+  return range.map((weight, combo) =>
+    cards.includes(COMBO_HI[combo]) || cards.includes(COMBO_LO[combo]) ? 0 : weight
+  )
+}
+
+/** Диапазон из одной конкретной руки. */
+export function singleHand(a: Card, b: Card): Range {
+  const range = emptyRange()
+  range[comboIndex(a, b)] = 1
   return range
 }

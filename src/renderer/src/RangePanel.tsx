@@ -5,55 +5,87 @@ import { formatRange, parseRange } from '../../core/notation.ts'
 import { emptyRange, topRange, totalWeight, type Range } from '../../core/range.ts'
 import { Matrix } from './Matrix.tsx'
 import { SavedRanges } from './SavedRanges.tsx'
+import { WeightPicker } from './WeightPicker.tsx'
 import { combos, percent, share } from './format.ts'
+import type { Side } from './side.ts'
 
-interface Props {
+interface EditorProps {
   range: Range
+  live: Range
   onChange: (range: Range) => void
   current: StreetResult | null
   hoveredBit: number | null
 }
 
-export function RangePanel({ range, onChange, current, hoveredBit }: Props): React.JSX.Element {
-  /** Текст, который сейчас правят; null — показывать запись текущего диапазона. */
-  const [draft, setDraft] = useState<string | null>(null)
-  const [errors, setErrors] = useState<string[]>([])
+interface Props extends EditorProps {
+  side: Side
+  onSide: (side: Side) => void
+}
+
+export function RangePanel({ side, onSide, ...editor }: Props): React.JSX.Element {
+  const { range, onChange } = editor
+  const total = totalWeight(range)
+  return (
+    <section className="panel range-panel">
+      <header className="panel-head">
+        <div className="segmented" role="group" aria-label="Чей диапазон">
+          <button aria-pressed={side === 'villain'} onClick={() => onSide('villain')}>
+            Оппонент
+          </button>
+          <button aria-pressed={side === 'hero'} onClick={() => onSide('hero')}>
+            Я
+          </button>
+        </div>
+        <span className="muted">
+          <strong>{percent(share(total, COMBO_COUNT))}</strong> · {combos(total)} комб.
+        </span>
+        <button className="quiet" onClick={() => onChange(emptyRange())} disabled={total === 0}>
+          Очистить
+        </button>
+      </header>
+      {/* key: у каждой стороны свой черновик текста и положение ползунка. */}
+      <RangeEditor key={side} {...editor} />
+      <SavedRanges range={range} onLoad={onChange} />
+    </section>
+  )
+}
+
+function RangeEditor({ range, live, onChange, current, hoveredBit }: EditorProps): React.JSX.Element {
+  /** Правка текста поверх диапазона, для которого она начата; null — показывать запись диапазона. */
+  const [edit, setEdit] = useState<{ text: string; errors: string[]; range: Range } | null>(null)
   /** Последнее положение ползунка, пока диапазон не изменили иначе. */
   const [slider, setSlider] = useState<{ value: number; range: Range } | null>(null)
+  const [weight, setWeight] = useState(1)
 
-  const total = totalWeight(range)
-  const actualPercent = share(total, COMBO_COUNT)
+  // Диапазон поменяли не текстом — черновик устарел.
+  const draft = edit?.range === range ? edit : null
 
-  const change = (next: Range): void => {
-    setDraft(null)
-    setErrors([])
-    onChange(next)
-  }
   const commitDraft = (): void => {
-    if (draft === null) return
-    const parsed = parseRange(draft)
-    if (parsed.errors.length > 0) setErrors(parsed.errors)
-    else change(parsed.range)
+    if (!draft) return
+    const parsed = parseRange(draft.text)
+    if (parsed.errors.length > 0) setEdit({ ...draft, errors: parsed.errors })
+    else {
+      setEdit(null)
+      onChange(parsed.range)
+    }
   }
   const moveSlider = (value: number): void => {
     const next = topRange(value)
     setSlider({ value, range: next })
-    change(next)
+    onChange(next)
   }
 
   return (
-    <section className="panel range-panel">
-      <header className="panel-head">
-        <h2>Диапазон</h2>
-        <span className="muted">
-          <strong>{percent(actualPercent)}</strong> · {combos(total)} комб.
-        </span>
-        <button className="quiet" onClick={() => change(emptyRange())} disabled={total === 0}>
-          Очистить
-        </button>
-      </header>
-
-      <Matrix range={range} onChange={change} current={current} hoveredBit={hoveredBit} />
+    <>
+      <Matrix
+        range={range}
+        live={live}
+        weight={weight}
+        onChange={onChange}
+        current={current}
+        hoveredBit={hoveredBit}
+      />
+      <WeightPicker weight={weight} onChange={setWeight} />
 
       <label className="slider">
         <span>Топ рук</span>
@@ -62,40 +94,32 @@ export function RangePanel({ range, onChange, current, hoveredBit }: Props): Rea
           min={0}
           max={100}
           step={0.5}
-          value={slider?.range === range ? slider.value : actualPercent}
+          value={slider?.range === range ? slider.value : share(totalWeight(range), COMBO_COUNT)}
           onChange={(event) => moveSlider(Number(event.target.value))}
         />
       </label>
 
       <textarea
-        className={errors.length > 0 ? 'range-text invalid' : 'range-text'}
+        className={draft?.errors.length ? 'range-text invalid' : 'range-text'}
         aria-label="Диапазон текстом"
         spellCheck={false}
         rows={2}
-        placeholder="Например: QQ+, AKs, A5s-A2s, T9s-65s"
-        value={draft ?? formatRange(range)}
-        onChange={(event) => {
-          setDraft(event.target.value)
-          setErrors([])
-        }}
+        placeholder="Например: QQ+, AKs, A5s-A2s:0.5, AhKh"
+        value={draft?.text ?? formatRange(range)}
+        onChange={(event) => setEdit({ text: event.target.value, errors: [], range })}
         onBlur={commitDraft}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault()
             commitDraft()
-          } else if (event.key === 'Escape') {
-            setDraft(null)
-            setErrors([])
-          }
+          } else if (event.key === 'Escape') setEdit(null)
         }}
       />
-      {errors.length > 0 && (
+      {draft && draft.errors.length > 0 && (
         <p className="error" role="alert">
-          Не понимаю: {errors.join(', ')}. Исправь или нажми Esc, чтобы вернуть прежний диапазон.
+          Не понимаю: {draft.errors.join(', ')}. Исправь или нажми Esc, чтобы вернуть прежний диапазон.
         </p>
       )}
-
-      <SavedRanges range={range} onLoad={change} />
-    </section>
+    </>
   )
 }

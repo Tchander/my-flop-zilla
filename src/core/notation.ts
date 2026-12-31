@@ -115,6 +115,7 @@ const weightSuffix = (weight: number): string =>
 
 /** Сворачивает диапазон в короткую запись, которую понимает parseRange. */
 export function formatRange(range: Range): string {
+  if (range.every((weight) => weight === 1)) return 'random'
   const out: string[] = []
 
   /** Вес клетки, если он одинаков у всех её комбинаций, иначе null. */

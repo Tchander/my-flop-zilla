@@ -12,15 +12,16 @@ export const STREET_NAMES: Record<View, string> = {
 }
 
 interface Props {
-  range: Range
+  /** Диапазон на префлопе без известных карт. */
+  live: Range
   streets: StreetResult[]
   view: View
   onView: (view: View) => void
 }
 
 /** Как диапазон сужается от улицы к улице; строка переключает улицу для просмотра. */
-export function StreetPath({ range, streets, view, onView }: Props): React.JSX.Element {
-  const start = totalWeight(range)
+export function StreetPath({ live, streets, view, onView }: Props): React.JSX.Element {
+  const start = totalWeight(live)
   const rows: { view: View; total: number; passing: number }[] = [
     { view: 'preflop', total: start, passing: start },
     ...streets.map((s) => ({ view: s.street, total: s.total, passing: s.passingTotal }))

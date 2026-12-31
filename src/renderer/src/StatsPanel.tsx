@@ -2,8 +2,10 @@ import type { PostflopStreet, StreetResult } from '../../core/analysis.ts'
 import { BIT, CATEGORIES } from '../../core/classify.ts'
 import { STREET_NAMES } from './StreetPath.tsx'
 import { combos, percent, share } from './format.ts'
+import type { Side } from './side.ts'
 
 interface Props {
+  side: Side
   current: StreetResult | null
   flopReady: boolean
   filter: number
@@ -14,7 +16,7 @@ interface Props {
 }
 
 export function StatsPanel(props: Props): React.JSX.Element {
-  const { current, flopReady, filter, anyFilter, onFilter, onResetAll, onHover } = props
+  const { side, current, flopReady, filter, anyFilter, onFilter, onResetAll, onHover } = props
 
   if (!current) {
     return (
@@ -60,7 +62,9 @@ export function StatsPanel(props: Props): React.JSX.Element {
   return (
     <section className="panel stats">
       <header className="panel-head">
-        <h2>{STREET_NAMES[street]}: попадания</h2>
+        <h2>
+          {STREET_NAMES[street]}: {side === 'villain' ? 'попадания оппонента' : 'мои попадания'}
+        </h2>
         <span className="muted">{combos(total)} комб.</span>
       </header>
 
@@ -78,7 +82,8 @@ export function StatsPanel(props: Props): React.JSX.Element {
       <footer className="result">
         {filter === 0 ? (
           <p className="muted">
-            Отметь, с чем оппонент продолжает: увидишь, сколько рук останется, и они перейдут на следующую улицу.
+            Отметь, с чем {side === 'villain' ? 'оппонент продолжает' : 'ты продолжаешь'}: увидишь, сколько рук
+            останется, и они перейдут на следующую улицу.
           </p>
         ) : (
           <>

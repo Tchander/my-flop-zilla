@@ -61,3 +61,6 @@ for (let hi = 1; hi < DECK_SIZE; hi++) {
 export function comboToString(combo: number): string {
   return cardToString(COMBO_HI[combo]) + cardToString(COMBO_LO[combo])
 }
+
+/** Карта для показа: "K♠". */
+export const cardLabel = (card: Card): string => RANKS[rankOf(card)] + SUIT_SYMBOLS[suitOf(card)]

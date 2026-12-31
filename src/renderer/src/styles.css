@@ -130,6 +130,26 @@ button.quiet:hover:not(:disabled) {
   gap: 8px;
 }
 
+.segmented {
+  display: inline-flex;
+}
+.segmented button {
+  border-radius: 0;
+  margin-left: -1px;
+  padding: 3px 10px;
+}
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+.segmented button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
 /* Диапазон */
 .range-panel {
   display: flex;
@@ -171,6 +191,63 @@ button.quiet:hover:not(:disabled) {
 }
 .highlighting .cell {
   --fill: var(--highlight);
+}
+.weight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.weight input {
+  width: 48px;
+  padding: 3px 6px;
+  text-align: right;
+}
+.suit-picker {
+  position: fixed;
+  z-index: 10;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.suit-picker header {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.suit-picker header strong {
+  margin-right: auto;
+}
+.suit-grid {
+  display: grid;
+  gap: 4px;
+}
+.suit-grid button {
+  min-width: 62px;
+  padding: 4px 8px;
+}
+.suit-grid button[aria-pressed='true'] {
+  background: var(--accent-dim);
+  border-color: var(--accent-text);
+}
+.suit-grid small {
+  display: block;
+  color: var(--muted);
+}
+.tint-0 {
+  color: #6fce8f;
+}
+.tint-1 {
+  color: #7fb2ff;
+}
+.tint-2 {
+  color: #ff8a80;
+}
+.tint-3 {
+  color: var(--text);
 }
 .slider {
   display: flex;
@@ -250,8 +327,9 @@ input:not([type]) {
   border-color: var(--danger);
 }
 
-/* Доска */
+/* Карты */
 .big-card,
+.mid-card,
 .small-card {
   background: #f1efe8;
   border: 1px solid transparent;
@@ -273,54 +351,85 @@ input:not([type]) {
   color: #1b7438;
 }
 .slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 60px));
+  gap: 5px;
+}
+.slot-group + .slot-group {
+  margin-left: 8px;
+  margin-right: -8px;
+}
+.slot-row {
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
-.slot {
-  flex: 0 1 62px;
-}
-.slot.apart {
-  margin-left: 10px;
+.slot-row.wrap {
+  flex-wrap: wrap;
+  min-height: 32px;
+  align-items: center;
 }
 .big-card {
-  width: 100%;
+  flex: 1;
   aspect-ratio: 5 / 7;
   flex-direction: column;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
   line-height: 1.05;
 }
-.big-card.empty {
+.mid-card {
+  width: 38px;
+  height: 32px;
+  gap: 1px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.big-card.empty,
+.mid-card.empty {
   background: none;
   border: 1px dashed var(--line);
-  border-radius: 6px;
 }
-.big-card.next {
+.big-card.next,
+.mid-card.next {
   border-color: var(--accent-text);
 }
-.slot-names {
+.known {
   display: flex;
-  gap: 6px;
-  margin: 4px 0 12px;
-  font-size: 12px;
-  color: var(--muted);
+  gap: 18px;
+  margin: 8px 0 10px;
 }
-.slot-names span {
-  flex: 0 1 62px;
-  margin-left: 10px;
+.known .dead {
+  flex: 1;
+  min-width: 0;
 }
-.slot-names span:first-child {
-  flex: 0 1 198px;
-  margin-left: 0;
+.known .small-card {
+  width: 30px;
+}
+.target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 1250px) {
+  .target > .muted {
+    display: none;
+  }
+  .middle .buttons button {
+    padding: 5px 8px;
+  }
+  .middle .buttons {
+    gap: 6px;
+  }
 }
 .picker {
   display: grid;
   grid-template-columns: repeat(13, minmax(0, 34px));
   gap: 3px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 .small-card {
-  height: 32px;
+  height: 30px;
   border-radius: 4px;
   font-size: 13px;
   font-weight: 600;
@@ -332,6 +441,41 @@ input:not([type]) {
   background: var(--raised);
   color: var(--muted);
   border-color: var(--accent-text);
+}
+
+/* Эквити */
+.equity-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.equity-row + .equity-row {
+  margin-top: 10px;
+}
+.equity-row strong {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.equity-row.pending strong {
+  color: var(--muted);
+}
+.equity-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.equity-row > .small {
+  grid-column: 1 / -1;
+}
+.wins {
+  background: var(--accent);
+}
+.ties {
+  background: var(--muted);
 }
 
 /* Путь диапазона */

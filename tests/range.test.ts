@@ -65,6 +65,7 @@ describe('запись диапазона', () => {
     )
     expect(formatRange(parseRange('99-66, AhKh').range)).toBe('99-66, AhKh')
     expect(formatRange(parseRange('').range)).toBe('')
+    expect(formatRange(parseRange('random').range)).toBe('random')
   })
 
   it('переживает запись и чтение без потерь', () => {
