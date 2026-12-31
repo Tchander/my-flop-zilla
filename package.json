@@ -1,7 +1,7 @@
 {
   "name": "range-desk",
   "productName": "RangeDesk",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "description": "Анализ диапазонов в холдеме",
   "author": "RangeDesk",
   "private": true,
@@ -14,7 +14,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "ranking": "node --experimental-strip-types scripts/build-ranking.ts",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win && node scripts/clean-dist.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

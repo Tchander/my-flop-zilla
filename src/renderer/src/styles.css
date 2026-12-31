@@ -304,6 +304,39 @@ input:not([type]) {
   flex: 1 1 130px;
   min-width: 0;
 }
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: var(--accent-dim);
+  border-radius: 6px;
+}
+.notice span {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notice button {
+  padding: 3px 10px;
+}
+.save-form p {
+  flex: 1 0 100%;
+}
+.save-form.editing {
+  padding: 8px 10px;
+  background: var(--accent-dim);
+  border-radius: 6px;
+}
+.save-form .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.saved .load[aria-current='true'] {
+  border-color: var(--accent-text);
+}
 .saved h4 {
   margin: 8px 0 3px;
   font-size: 13px;
@@ -311,16 +344,6 @@ input:not([type]) {
 }
 .saved .segmented button {
   padding: 3px 8px;
-}
-.edit-saved {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.edit-saved input {
-  flex: 1 1 130px;
-  min-width: 0;
 }
 .saved li {
   display: flex;
