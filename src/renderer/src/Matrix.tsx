@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { StreetResult } from '../../core/analysis.ts'
+import { GROUPS, type StreetResult } from '../../core/analysis.ts'
 import { CELL_COMBOS, CELL_NAMES, setCell, weightByCell, type Range } from '../../core/range.ts'
 import { SuitPicker } from './SuitPicker.tsx'
 import { combos } from './format.ts'
@@ -13,6 +13,26 @@ interface Props {
   onChange: (range: Range) => void
   current: StreetResult | null
   hoveredBit: number | null
+}
+
+/** Один цвет заливки клеток и сколько комбинаций он занимает в каждой. */
+interface Layer {
+  name: string
+  color: string
+  cells: Float64Array
+}
+
+function cellBackground(layers: Layer[], cell: number, chosen: number, size: number): string {
+  const stops: string[] = []
+  let from = 0
+  for (const { color, cells } of layers) {
+    if (cells[cell] <= 0) continue
+    const to = from + (cells[cell] / size) * 100
+    stops.push(`${color} ${from}% ${to}%`)
+    from = to
+  }
+  const top = Math.max(from, (chosen / size) * 100)
+  return `linear-gradient(to top, ${[...stops, `var(--accent-dim) ${from}% ${top}%`, `var(--raised) ${top}%`].join(', ')})`
 }
 
 export function Matrix({ range, live, weight, onChange, current, hoveredBit }: Props): React.JSX.Element {
@@ -31,13 +51,21 @@ export function Matrix({ range, live, weight, onChange, current, hoveredBit }: P
   }, [])
 
   const selected = useMemo(() => weightByCell(range), [range])
-  /** Что заливать ярко: подсвеченную категорию или руки, оставшиеся на улице. */
-  const bright = useMemo(() => {
-    if (!current) return weightByCell(live)
-    if (hoveredBit === null) return weightByCell(current.passing)
-    return weightByCell(
-      current.incoming.map((w, combo) => (current.masks[combo] & (1 << hoveredBit) ? w : 0))
-    )
+  /** Чем заливать клетку снизу вверх: подсвеченная категория, группы или просто живые руки. */
+  const layers = useMemo((): Layer[] => {
+    if (!current) return [{ name: 'доступно', color: 'var(--accent)', cells: weightByCell(live) }]
+    if (hoveredBit !== null) {
+      const matching = current.incoming.map((w, combo) => (current.masks[combo] & (1 << hoveredBit) ? w : 0))
+      return [{ name: 'подходит', color: 'var(--highlight)', cells: weightByCell(matching) }]
+    }
+    if (!current.filtered) {
+      return [{ name: 'доступно', color: 'var(--accent)', cells: weightByCell(current.incoming) }]
+    }
+    return current.groups.map((group, g) => ({
+      name: GROUPS[g].toLowerCase(),
+      color: `var(--group-${g})`,
+      cells: weightByCell(group)
+    }))
   }, [current, hoveredBit, live])
 
   const isFilled = (cell: number, value: number): boolean =>
@@ -50,20 +78,21 @@ export function Matrix({ range, live, weight, onChange, current, hoveredBit }: P
   }
 
   return (
-    <div className={hoveredBit !== null && current ? 'matrix highlighting' : 'matrix'}>
+    <div className="matrix">
       {CELL_NAMES.map((name, cell) => {
         const size = CELL_COMBOS[cell].length
-        const style = {
-          '--bright': `${(bright[cell] / size) * 100}%`,
-          '--chosen': `${(selected[cell] / size) * 100}%`
-        } as React.CSSProperties
         return (
           <div
             key={name}
             className={selected[cell] > 0 ? 'cell chosen' : 'cell'}
-            style={style}
+            style={selected[cell] > 0 ? { background: cellBackground(layers, cell, selected[cell], size) } : undefined}
             title={
-              selected[cell] > 0 ? `${name}: ${combos(bright[cell])} из ${combos(selected[cell])} комб.` : name
+              selected[cell] > 0
+                ? `${name}, ${combos(selected[cell])} комб.: ${layers
+                    .filter(({ cells }) => cells[cell] > 0 || layers.length === 1)
+                    .map((layer) => `${layer.name} ${combos(layer.cells[cell])}`)
+                    .join(', ')}`
+                : name
             }
             onPointerDown={(event) => {
               if (event.button !== 0) return

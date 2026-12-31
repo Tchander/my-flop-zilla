@@ -22,6 +22,13 @@ export interface EquityResult {
   done: boolean
 }
 
+export interface HandEquity {
+  combo: number
+  /** Вес руки в диапазоне. */
+  weight: number
+  equity: number
+}
+
 /** Столько оценок рук делается между передышками генератора (единицы миллисекунд). */
 const STEP = 60_000
 /** До стольких оценок рук перебираем все доски, дальше — случайная выборка. */
@@ -36,13 +43,14 @@ const choose = (n: number, k: number): number => {
   return Math.round(result)
 }
 
-/** Считает исход всех пар рук на готовой доске и копит суммы. */
+/** Считает исход всех пар рук на готовой доске и копит суммы для каждой руки hero. */
 class Showdown {
-  win = 0
-  tie = 0
-  total = 0
-
   readonly size: number
+  private readonly combos: number[] = []
+  /** По каждой руке hero: вес побеждённых, поделённых и всех встреченных рук villain. */
+  private readonly wins: Float64Array
+  private readonly ties: Float64Array
+  private readonly totals: Float64Array
   private readonly hi: Uint8Array
   private readonly lo: Uint8Array
   private readonly heroWeight: Float64Array
@@ -60,7 +68,7 @@ class Showdown {
   private readonly groupByCard = new Float64Array(DECK_SIZE)
 
   constructor(hero: Range, villain: Range, blocked: Uint8Array) {
-    const combos: number[] = []
+    const { combos } = this
     for (let c = 0; c < COMBO_COUNT; c++) {
       if ((hero[c] > 0 || villain[c] > 0) && !blocked[COMBO_HI[c]] && !blocked[COMBO_LO[c]]) combos.push(c)
     }
@@ -72,6 +80,9 @@ class Showdown {
     this.masks = new Int32Array(this.size * 4)
     this.keys = new Float64Array(this.size)
     this.values = new Int32Array(this.size)
+    this.wins = new Float64Array(this.size)
+    this.ties = new Float64Array(this.size)
+    this.totals = new Float64Array(this.size)
     for (let i = 0; i < this.size; i++) {
       this.masks[i * 4 + suitOf(this.hi[i])] |= 1 << rankOf(this.hi[i])
       this.masks[i * 4 + suitOf(this.lo[i])] |= 1 << rankOf(this.lo[i])
@@ -98,6 +109,29 @@ class Showdown {
     return [...common(this.heroOnly), ...common(this.villainOnly)]
   }
 
+  /** Суммы по всему диапазону hero с учётом весов его рук. */
+  sums(): { win: number; tie: number; total: number } {
+    const sums = { win: 0, tie: 0, total: 0 }
+    for (const h of this.heroOnly) {
+      sums.win += this.heroWeight[h] * this.wins[h]
+      sums.tie += this.heroWeight[h] * this.ties[h]
+      sums.total += this.heroWeight[h] * this.totals[h]
+    }
+    return sums
+  }
+
+  /** Эквити каждой руки hero от сильнейшей к слабейшей. */
+  hands(): HandEquity[] {
+    return this.heroOnly
+      .filter((h) => this.totals[h] > 0)
+      .map((h) => ({
+        combo: this.combos[h],
+        weight: this.heroWeight[h],
+        equity: (this.wins[h] + this.ties[h] / 2) / this.totals[h]
+      }))
+      .sort((a, b) => b.equity - a.equity || b.combo - a.combo)
+  }
+
   private overlap(a: number, b: number): boolean {
     const { hi, lo } = this
     return hi[a] === hi[b] || hi[a] === lo[b] || lo[a] === hi[b] || lo[a] === lo[b]
@@ -117,15 +151,15 @@ class Showdown {
   }
 
   private playPairs(): void {
-    const { values, heroWeight, villainWeight } = this
+    const { values, villainWeight } = this
     for (const h of this.heroOnly) {
       if (values[h] < 0) continue
       for (const v of this.villainOnly) {
         if (values[v] < 0 || this.overlap(h, v)) continue
-        const weight = heroWeight[h] * villainWeight[v]
-        this.total += weight
-        if (values[h] > values[v]) this.win += weight
-        else if (values[h] === values[v]) this.tie += weight
+        const weight = villainWeight[v]
+        this.totals[h] += weight
+        if (values[h] > values[v]) this.wins[h] += weight
+        else if (values[h] === values[v]) this.ties[h] += weight
       }
     }
   }
@@ -168,16 +202,15 @@ class Showdown {
       }
       for (let k = start; k < end; k++) {
         const i = sorted[k] - value * 2048
-        const weight = heroWeight[i]
-        if (weight === 0) continue
+        if (heroWeight[i] === 0) continue
         const a = hi[i]
         const b = lo[i]
         // Руки с общей картой невозможны. Точно такая же рука вычтена дважды — возвращаем её раз;
         // среди более слабых её нет, поэтому там поправка не нужна.
         const same = villainWeight[i]
-        this.win += weight * (lower - lowerByCard[a] - lowerByCard[b])
-        this.tie += weight * (group - groupByCard[a] - groupByCard[b] + same)
-        this.total += weight * (live - liveByCard[a] - liveByCard[b] + same)
+        this.wins[i] += lower - lowerByCard[a] - lowerByCard[b]
+        this.ties[i] += group - groupByCard[a] - groupByCard[b] + same
+        this.totals[i] += live - liveByCard[a] - liveByCard[b] + same
       }
       for (let k = start; k < end; k++) {
         const i = sorted[k] - value * 2048
@@ -204,14 +237,25 @@ function seeded(seed: number): () => number {
   }
 }
 
+interface Progress {
+  showdown: Showdown
+  exact: boolean
+  error: number
+  done: boolean
+}
+
 /**
- * Эквити диапазона против диапазона. Постфлоп и небольшие префлоп-споты считаются точно,
- * остальной префлоп — по случайным доскам, пока ошибка не станет меньше 0,05%.
+ * Разыгрывает диапазон против диапазона. Постфлоп и небольшие префлоп-споты считаются точно,
+ * остальной префлоп — по случайным доскам, пока ошибка не станет меньше `targetError`.
  *
  * Генератор отдаёт null, пока показывать нечего, и промежуточные оценки по ходу выборки;
  * последнее значение — итог (null, если руки сторон несовместимы).
  */
-export function* equitySteps(input: EquityInput): Generator<EquityResult | null, void> {
+function* simulate(
+  input: EquityInput,
+  sampleLimit = SAMPLE_LIMIT,
+  targetError = TARGET_ERROR
+): Generator<Progress | null, void> {
   const { hero, villain, board, dead } = input
   if (board.length === 1 || board.length === 2 || board.length > 5) throw new Error('Неполная доска')
 
@@ -242,15 +286,7 @@ export function* equitySteps(input: EquityInput): Generator<EquityResult | null,
     return
   }
 
-  const snapshot = (exact: boolean, error: number, done: boolean): EquityResult => ({
-    equity: (showdown.win + showdown.tie / 2) / showdown.total,
-    win: showdown.win / showdown.total,
-    tie: showdown.tie / showdown.total,
-    exact,
-    error,
-    done
-  })
-
+  const snapshot = (exact: boolean, error: number, done: boolean): Progress => ({ showdown, exact, error, done })
   const perStep = Math.max(1, Math.floor(STEP / showdown.size))
   let sincePause = 0
 
@@ -272,15 +308,15 @@ export function* equitySteps(input: EquityInput): Generator<EquityResult | null,
       for (let k = slot + 1; k < missing; k++) picked[k] = picked[k - 1] + 1
       for (let k = slot; k < missing; k++) deal(deck[picked[k]])
     }
-    yield showdown.total > 0 ? snapshot(true, 0, true) : null
+    yield showdown.sums().total > 0 ? snapshot(true, 0, true) : null
     return
   }
 
   const random = seeded(20261231)
-  const batchSize = Math.max(50, Math.floor(SAMPLE_LIMIT / showdown.size / BATCHES))
+  const batchSize = Math.max(50, Math.floor(sampleLimit / showdown.size / BATCHES))
   const batches: number[] = []
+  let before = showdown.sums()
   while (batches.length < BATCHES) {
-    const before = [showdown.win, showdown.tie, showdown.total]
     for (let n = 0; n < batchSize; n++) {
       for (let i = 0; i < missing; i++) {
         const j = i + Math.floor(random() * (deck.length - i))
@@ -294,9 +330,11 @@ export function* equitySteps(input: EquityInput): Generator<EquityResult | null,
         yield batches.length > 1 ? snapshot(false, standardError(batches), false) : null
       }
     }
-    const total = showdown.total - before[2]
-    if (total > 0) batches.push((showdown.win - before[0] + (showdown.tie - before[1]) / 2) / total)
-    if (batches.length >= 10 && standardError(batches) <= TARGET_ERROR) break
+    const after = showdown.sums()
+    const total = after.total - before.total
+    if (total > 0) batches.push((after.win - before.win + (after.tie - before.tie) / 2) / total)
+    before = after
+    if (batches.length >= 10 && standardError(batches) <= targetError) break
   }
   yield snapshot(false, standardError(batches), true)
 }
@@ -307,9 +345,82 @@ function standardError(batches: number[]): number {
   return Math.sqrt(variance / batches.length)
 }
 
-/** Считает до конца без передышек; удобно для тестов. */
-export function computeEquity(input: EquityInput): EquityResult | null {
-  let last: EquityResult | null = null
-  for (const result of equitySteps(input)) last = result
+export function* equitySteps(input: EquityInput): Generator<EquityResult | null, void> {
+  for (const progress of simulate(input)) {
+    if (!progress) {
+      yield null
+      continue
+    }
+    const { showdown, exact, error, done } = progress
+    const { win, tie, total } = showdown.sums()
+    yield { equity: (win + tie / 2) / total, win: win / total, tie: tie / total, exact, error, done }
+  }
+}
+
+/** Эквити каждой руки обеих сторон против диапазона другой стороны. */
+export interface CurveResult {
+  hero: HandEquity[]
+  villain: HandEquity[]
+  exact: boolean
+  done: boolean
+}
+
+/** Для графика важна каждая рука, а не среднее, поэтому выборка идёт до конца. */
+const CURVE_SAMPLES = 15_000_000
+
+export function* curveSteps(input: EquityInput): Generator<CurveResult | null, void> {
+  const sides: { hands: HandEquity[]; exact: boolean }[] = []
+  for (const side of [input, { ...input, hero: input.villain, villain: input.hero }]) {
+    let last: Progress | null = null
+    for (const progress of simulate(side, CURVE_SAMPLES, 0)) {
+      last = progress
+      yield null
+    }
+    if (!last) return
+    sides.push({ hands: last.showdown.hands(), exact: last.exact })
+  }
+  const [hero, villain] = sides
+  yield { hero: hero.hands, villain: villain.hands, exact: hero.exact && villain.exact, done: true }
+}
+
+/** Как следующая карта меняет эквити hero. */
+export interface NextCardsResult {
+  /** Среднее по всем картам, то есть эквити сейчас. */
+  equity: number
+  cards: { card: Card; equity: number }[]
+  done: boolean
+}
+
+/** Работает на флопе и тёрне; на других улицах и для несовместимых рук отдаёт null. */
+export function* nextCardSteps(input: EquityInput): Generator<NextCardsResult | null, void> {
+  if (input.board.length !== 3 && input.board.length !== 4) {
+    yield null
+    return
+  }
+  const cards: NextCardsResult['cards'] = []
+  const all = { won: 0, total: 0 }
+  for (let card = 0; card < DECK_SIZE; card++) {
+    if (input.board.includes(card) || input.dead.includes(card)) continue
+    let last: Progress | null = null
+    for (const progress of simulate({ ...input, board: [...input.board, card] })) {
+      last = progress
+      yield null
+    }
+    // Карта может быть невозможна: например, она у меня в руке.
+    if (!last) continue
+    const { win, tie, total } = last.showdown.sums()
+    cards.push({ card, equity: (win + tie / 2) / total })
+    all.won += win + tie / 2
+    all.total += total
+  }
+  yield all.total > 0 ? { equity: all.won / all.total, cards, done: true } : null
+}
+
+/** Последнее значение генератора — итог; без передышек, удобно для тестов. */
+export function finish<T>(steps: Generator<T | null, void>): T | null {
+  let last: T | null = null
+  for (const step of steps) last = step
   return last
 }
+
+export const computeEquity = (input: EquityInput): EquityResult | null => finish(equitySteps(input))

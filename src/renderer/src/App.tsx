@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { NO_FILTERS, POSTFLOP, analyze, type PostflopStreet } from '../../core/analysis.ts'
+import { NO_FILTER, NO_FILTERS, POSTFLOP, analyze, isActive, type StreetFilter } from '../../core/analysis.ts'
 import { cardLabel, type Card } from '../../core/cards.ts'
 import type { EquityInput } from '../../core/equity.ts'
-import { emptyRange, singleHand, totalWeight, withoutCards } from '../../core/range.ts'
+import { emptyRange, singleHand, totalWeight, withoutCards, type Range } from '../../core/range.ts'
 import { EMPTY_TABLE, dealtBoard, handCards, type Place, type Table } from '../../core/table.ts'
 import { CardsPanel } from './CardsPanel.tsx'
+import { DetailsPanel } from './DetailsPanel.tsx'
 import { EquityPanel, type EquityRow } from './EquityPanel.tsx'
 import { RangePanel } from './RangePanel.tsx'
-import { StatsPanel } from './StatsPanel.tsx'
 import { StreetPath, type View } from './StreetPath.tsx'
 import type { Player, PlayerView, Side } from './side.ts'
 
@@ -33,10 +33,10 @@ function equitySetup(table: Table, view: View, hero: PlayerView, villain: Player
   const hand = handCards(table)
   if (hand.length === 1) return nothing('Выбери вторую карту своей руки.')
 
-  const at = ({ live, streets }: PlayerView): { incoming: Float64Array; passing: Float64Array } =>
-    streets.find((s) => s.street === view) ?? { incoming: live, passing: live }
+  const at = ({ live, streets }: PlayerView): { incoming: Range; passing: Range; filtered: boolean } =>
+    streets.find((s) => s.street === view) ?? { incoming: live, passing: live, filtered: false }
   const fixed = hand.length === 2 ? singleHand(hand[0], hand[1]) : null
-  const mine = fixed ? { incoming: fixed, passing: fixed } : at(hero)
+  const mine = fixed ? { incoming: fixed, passing: fixed, filtered: false } : at(hero)
   const theirs = at(villain)
   if (totalWeight(mine.incoming) === 0) {
     return nothing('Выбери свою руку в блоке «Карты» или задай свой диапазон на вкладке «Я» слева.')
@@ -44,12 +44,11 @@ function equitySetup(table: Table, view: View, hero: PlayerView, villain: Player
   if (totalWeight(theirs.incoming) === 0) return nothing('У оппонента нет рук: задай его диапазон слева.')
 
   const board = view === 'preflop' ? [] : dealtBoard(table).slice(0, 3 + POSTFLOP.indexOf(view))
-  const input = (a: Float64Array, b: Float64Array): EquityInput => ({ hero: a, villain: b, board, dead: table.dead })
+  const input = (a: Range, b: Range): EquityInput => ({ hero: a, villain: b, board, dead: table.dead })
   const rows: EquityRow[] = [
     { label: fixed ? 'Против всего диапазона' : 'Диапазоны целиком', input: input(mine.incoming, theirs.incoming) }
   ]
-  const filtered = [mine, theirs].some((side) => totalWeight(side.passing) !== totalWeight(side.incoming))
-  if (filtered) {
+  if (mine.filtered || theirs.filtered) {
     rows.push({
       label: fixed ? 'Против продолжающих' : 'После фильтров',
       input: input(mine.passing, theirs.passing)
@@ -100,8 +99,9 @@ export function App(): React.JSX.Element {
     if (next.board.some((card, i) => card !== table.board[i])) setPickedView(null)
     setTable(next)
   }
-  const changeFilter = (street: PostflopStreet, mask: number): void =>
-    update({ filters: { ...filters, [street]: mask } })
+  const changeFilter = (filter: StreetFilter): void => {
+    if (current) update({ filters: { ...filters, [current.street]: filter } })
+  }
 
   return (
     <main className="layout">
@@ -119,15 +119,19 @@ export function App(): React.JSX.Element {
         <EquityPanel {...equity} />
         <StreetPath live={live} streets={streets} view={view} onView={setPickedView} />
       </div>
-      <StatsPanel
+      <DetailsPanel
         side={side}
+        view={view}
         current={current}
         flopReady={streets.length > 0}
-        filter={current ? filters[current.street] : 0}
-        anyFilter={POSTFLOP.some((street) => filters[street] !== 0)}
+        filter={current ? filters[current.street] : NO_FILTER}
+        anyFilter={POSTFLOP.some((street) => isActive(filters[street]))}
         onFilter={changeFilter}
         onResetAll={() => update({ filters: NO_FILTERS })}
         onHover={setHoveredBit}
+        spot={equity.inputs.at(-1) ?? null}
+        spotLabel={equity.inputs.length > 1 ? 'после фильтров' : 'диапазоны целиком'}
+        hint={equity.hint}
       />
     </main>
   )

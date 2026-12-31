@@ -7,7 +7,7 @@ import { RangeStore } from './rangeStore.ts'
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1400,
-    height: 860,
+    height: 900,
     minWidth: 1120,
     minHeight: 700,
     show: false,

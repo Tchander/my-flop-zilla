@@ -4,8 +4,8 @@ import { COMBO_COUNT } from '../../core/cards.ts'
 import { formatRange, parseRange } from '../../core/notation.ts'
 import { emptyRange, topRange, totalWeight, type Range } from '../../core/range.ts'
 import { Matrix } from './Matrix.tsx'
+import { PercentPicker } from './PercentPicker.tsx'
 import { SavedRanges } from './SavedRanges.tsx'
-import { WeightPicker } from './WeightPicker.tsx'
 import { combos, percent, share } from './format.ts'
 import type { Side } from './side.ts'
 
@@ -85,7 +85,16 @@ function RangeEditor({ range, live, onChange, current, hoveredBit }: EditorProps
         current={current}
         hoveredBit={hoveredBit}
       />
-      <WeightPicker weight={weight} onChange={setWeight} />
+      <PercentPicker
+        label="Вес"
+        title="С какой частотой рука входит в диапазон"
+        groupName="Вес рук"
+        customName="Свой вес, %"
+        value={weight}
+        onChange={setWeight}
+      >
+        <span className="muted small">Правый клик — масти</span>
+      </PercentPicker>
 
       <label className="slider">
         <span>Топ рук</span>

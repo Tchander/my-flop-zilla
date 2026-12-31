@@ -9,7 +9,15 @@
   --accent: #1f8f78;
   --accent-text: #57cdb3;
   --accent-dim: #24403f;
-  --highlight: #c2751a;
+  --highlight: #b8860b;
+  --group-0: #d9603b;
+  --group-1: #1f8f78;
+  --group-2: #7f74e0;
+  --rest: #4a5568;
+  --me: #338ced;
+  --them: #e24d8b;
+  --better: #338ced;
+  --worse: #eb6263;
   --danger: #f08a7e;
   font: 14px/1.35 'Segoe UI', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -86,6 +94,9 @@ h3 {
 .muted strong {
   color: var(--text);
 }
+.nowrap {
+  white-space: nowrap;
+}
 .small {
   font-size: 13px;
 }
@@ -145,7 +156,8 @@ button.quiet:hover:not(:disabled) {
 .segmented button:last-child {
   border-radius: 0 6px 6px 0;
 }
-.segmented button[aria-pressed='true'] {
+.segmented button[aria-pressed='true'],
+.segmented button[aria-selected='true'] {
   background: var(--accent);
   color: #fff;
 }
@@ -168,7 +180,6 @@ button.quiet:hover:not(:disabled) {
   touch-action: none;
 }
 .cell {
-  --fill: var(--accent);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -176,29 +187,22 @@ button.quiet:hover:not(:disabled) {
   font-size: 12px;
   color: var(--muted);
   cursor: pointer;
-  background: linear-gradient(
-    to top,
-    var(--fill) var(--bright),
-    var(--accent-dim) var(--bright) var(--chosen),
-    var(--raised) var(--chosen)
-  );
+  background: var(--raised);
 }
 .cell.chosen {
   color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.65);
 }
 .cell:hover {
   box-shadow: inset 0 0 0 1px var(--text);
 }
-.highlighting .cell {
-  --fill: var(--highlight);
-}
-.weight {
+.percent-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
 }
-.weight input {
+.percent-picker input {
   width: 48px;
   padding: 3px 6px;
   text-align: right;
@@ -480,7 +484,7 @@ input:not([type]) {
 
 /* Путь диапазона */
 .path li + li {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 .path button {
   width: 100%;
@@ -491,7 +495,7 @@ input:not([type]) {
   text-align: left;
   background: none;
   border-color: transparent;
-  padding: 7px 8px;
+  padding: 4px 8px;
 }
 .path button.current {
   background: var(--raised);
@@ -515,57 +519,120 @@ input:not([type]) {
   background: var(--accent);
 }
 
-/* Попадания */
-.stats {
+/* Цвета групп */
+.group-0 {
+  background: var(--group-0);
+}
+.group-1 {
+  background: var(--group-1);
+}
+.group-2 {
+  background: var(--group-2);
+}
+.rest {
+  background: var(--rest);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+
+/* Правая колонка */
+.details {
   overflow-y: auto;
 }
-.stats h3 {
-  margin: 12px 0 4px;
+.details h3 {
+  margin: 8px 0 2px;
 }
-.stats .panel-head + h3 {
-  margin-top: 0;
+.tabs {
+  display: flex;
+  margin-bottom: 8px;
+}
+.tabs button {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+}
+.details > .panel-head {
+  margin-bottom: 6px;
+}
+.resets {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pending {
+  opacity: 0.55;
+}
+
+/* Попадания */
+.brush {
+  display: grid;
+  gap: 6px;
+}
+.groups button {
+  background: none;
+}
+.groups button[aria-pressed='true'] {
+  background: var(--raised);
+  border-color: var(--text);
+  position: relative;
 }
 .stat {
+  width: 100%;
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 70px 52px 40px;
+  grid-template-columns: 34px minmax(0, 1fr) 70px 48px 36px;
   align-items: center;
   gap: 8px;
-  padding: 3px 6px;
+  padding: 2px 4px;
+  text-align: left;
+  background: none;
+  border: 0;
   border-radius: 5px;
-  cursor: pointer;
 }
 @media (max-width: 1250px) {
   .stat {
-    grid-template-columns: 16px minmax(0, 1fr) 36px 52px 34px;
+    grid-template-columns: 34px minmax(0, 1fr) 36px 48px 32px;
     gap: 6px;
   }
 }
 .stat:hover {
   background: var(--raised);
 }
-.stat.checked {
-  background: var(--accent-dim);
+.split {
+  position: relative;
+  display: flex;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
 }
-.stat input {
-  margin: 0;
-  accent-color: var(--accent);
+.split b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
 }
 .stat.zero .stat-name,
 .stat.zero .stat-percent {
   color: var(--muted);
 }
 .stat-bar {
+  display: flex;
   height: 8px;
   border-radius: 4px;
   background: var(--bg);
   overflow: hidden;
 }
-.stat-bar span {
-  display: block;
-  height: 100%;
+.stat-bar .all {
   background: var(--accent);
 }
-.stat:hover .stat-bar span {
+.stat:hover .stat-bar .all {
   background: var(--highlight);
 }
 .stat-percent,
@@ -576,18 +643,168 @@ input:not([type]) {
   color: var(--muted);
 }
 .result {
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
 }
-.result-row {
-  display: grid;
-  grid-template-columns: 110px 70px 1fr;
-  align-items: baseline;
+.share-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
 }
-.result-row strong {
-  font-size: 18px;
+.share-bar span {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 4px;
 }
-.result .buttons {
+.legend {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+}
+.legend th {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.legend th,
+.legend td {
+  padding: 1px 4px;
+  text-align: right;
+}
+.legend th:first-child,
+.legend td:first-child {
+  text-align: left;
+}
+.legend input {
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+
+/* График эквити */
+.keys {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.keys .at {
+  margin-left: auto;
+}
+.line-key {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  margin-right: 6px;
+  border-top: 2px solid;
+  vertical-align: middle;
+}
+.line-key.me {
+  border-color: var(--me);
+}
+.line-key.them {
+  border-color: var(--them);
+}
+.plot {
+  position: relative;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  touch-action: none;
+}
+.plot text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.plot .grid {
+  stroke: var(--line);
+}
+.curve {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.curve.me {
+  stroke: var(--me);
+}
+.curve.them {
+  stroke: var(--them);
+}
+.crosshair {
+  stroke: var(--muted);
+}
+.dot {
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.dot.me {
+  fill: var(--me);
+}
+.dot.them {
+  fill: var(--them);
+}
+.graph .legend {
   margin-top: 10px;
+}
+
+/* Следующая карта */
+.heat {
+  width: 100%;
+  margin: 10px 0 6px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.heat th {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.heat td {
+  height: 32px;
+  padding: 0;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 12px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+.heat .better {
+  background: color-mix(in oklab, var(--better) var(--strength), #343c4a);
+}
+.heat .worse {
+  background: color-mix(in oklab, var(--worse) var(--strength), #343c4a);
+}
+.heat .missing {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.heat td:not(.missing):hover {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.scale i {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right in oklab, var(--worse), #343c4a, var(--better));
+}
+.picked {
+  margin: 10px 0;
+}
+.extremes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.extremes li {
+  padding: 1px 0;
 }

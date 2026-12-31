@@ -1,6 +1,6 @@
 import type { EquityInput } from '../../core/equity.ts'
 import { percent } from './format.ts'
-import { useEquity } from './useEquity.ts'
+import { useJobs } from './useJobs.ts'
 
 export interface EquityRow {
   label: string
@@ -17,7 +17,7 @@ interface Props {
 }
 
 export function EquityPanel({ hero, rows, inputs, hint }: Props): React.JSX.Element {
-  const { replies, stale, failure } = useEquity(inputs)
+  const { replies, stale, failure } = useJobs('equity', inputs)
 
   return (
     <section className="panel equity">

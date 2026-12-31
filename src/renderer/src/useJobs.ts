@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EquityInput } from '../../core/equity.ts'
-import type { EquityReply, EquityRequest } from './equity.worker.ts'
+import type { JobKind, JobReply, JobRequest } from './jobs.worker.ts'
 
-export interface EquityState {
+export interface JobsState<K extends JobKind> {
   /** Ответы по порядку запросов; undefined — ещё не посчитан. */
-  replies: (EquityReply | undefined)[]
+  replies: (JobReply<K> | undefined)[]
   /** Числа относятся к прошлому запросу, новый ещё считается. */
   stale: boolean
   failure: string | null
 }
 
-/** Считает эквити в отдельном потоке. `inputs` должен меняться только вместе с данными. */
-export function useEquity(inputs: EquityInput[]): EquityState {
+/** Считает в отдельном потоке. `inputs` должен меняться только вместе с данными, `kind` — никогда. */
+export function useJobs<K extends JobKind>(kind: K, inputs: EquityInput[]): JobsState<K> {
   const worker = useRef<Worker | null>(null)
   const request = useRef(0)
-  const [answer, setAnswer] = useState<{ inputs: EquityInput[]; replies: EquityState['replies'] }>({
+  const [answer, setAnswer] = useState<{ inputs: EquityInput[]; replies: JobsState<K>['replies'] }>({
     inputs: [],
     replies: []
   })
@@ -22,8 +22,8 @@ export function useEquity(inputs: EquityInput[]): EquityState {
   const current = useRef(inputs)
 
   useEffect(() => {
-    const created = new Worker(new URL('./equity.worker.ts', import.meta.url), { type: 'module' })
-    created.onmessage = ({ data }: MessageEvent<EquityReply>) => {
+    const created = new Worker(new URL('./jobs.worker.ts', import.meta.url), { type: 'module' })
+    created.onmessage = ({ data }: MessageEvent<JobReply<K>>) => {
       if (data.id !== request.current) return
       const asked = current.current
       setAnswer((previous) => {
@@ -42,10 +42,10 @@ export function useEquity(inputs: EquityInput[]): EquityState {
     const id = ++request.current
     // Короткая задержка, чтобы не считать каждый шаг протяжки по матрице.
     const timer = setTimeout(() => {
-      worker.current?.postMessage({ id, inputs } satisfies EquityRequest)
+      worker.current?.postMessage({ id, kind, inputs } satisfies JobRequest)
     }, 60)
     return () => clearTimeout(timer)
-  }, [inputs])
+  }, [kind, inputs])
 
   return { replies: answer.replies, stale: answer.inputs !== inputs, failure }
 }
