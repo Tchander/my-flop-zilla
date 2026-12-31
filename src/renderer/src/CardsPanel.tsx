@@ -66,51 +66,48 @@ export function CardsPanel({ table, onChange, target, onTarget }: Props): React.
     <section className="panel">
       <header className="panel-head">
         <h2>Карты</h2>
+        <span className="random muted">
+          <span>случайный:</span>
+          <button className="quiet" aria-label="Случайный флоп" onClick={() => onChange(randomFlop(table))}>
+            флоп
+          </button>
+          <button
+            className="quiet"
+            aria-label={free === 4 ? 'Случайный ривер' : 'Случайный тёрн'}
+            disabled={free < 3}
+            onClick={() => onChange(randomNextCard(table))}
+          >
+            {free === 4 ? 'ривер' : 'тёрн'}
+          </button>
+        </span>
         <button className="quiet" onClick={() => onChange(EMPTY_TABLE)} disabled={used.length === 0}>
           Очистить
         </button>
       </header>
 
-      <div className="slots">
-        {[
-          { name: 'Флоп', from: 0, to: 3 },
-          { name: 'Тёрн', from: 3, to: 4 },
-          { name: 'Ривер', from: 4, to: 5 }
-        ].map(({ name, from, to }) => (
-          <div key={name} className="slot-group" style={{ gridColumn: `span ${to - from}` }}>
-            <div className="slot-row">
-              {table.board
-                .slice(from, to)
-                .map((card, i) => slot(card, i, 'board', from + i === free, 'big-card'))}
-            </div>
-            <span className="muted small">{name}</span>
-          </div>
-        ))}
-      </div>
-
       <div className="known">
-        <div>
-          <span className="muted small">Моя рука</span>
+        <div className="slots">
+          {[
+            { name: 'Флоп', from: 0, to: 3 },
+            { name: 'Тёрн', from: 3, to: 4 },
+            { name: 'Ривер', from: 4, to: 5 }
+          ].map(({ name, from, to }) => (
+            <div key={name} className="slot-group" style={{ gridColumn: `span ${to - from}` }}>
+              <div className="slot-row">
+                {table.board
+                  .slice(from, to)
+                  .map((card, i) => slot(card, i, 'board', from + i === free, 'big-card'))}
+              </div>
+              <span className="muted small">{name}</span>
+            </div>
+          ))}
+        </div>
+        <div className="hand">
           <div className="slot-row">
             {table.hand.map((card, i) => slot(card, i, 'hand', i === table.hand.indexOf(null), 'mid-card'))}
           </div>
+          <span className="muted small">Моя рука</span>
         </div>
-        <div className="dead">
-          <span className="muted small" title="Карты, которых точно нет ни у кого и в колоде">
-            Мёртвые карты
-          </span>
-          <div className="slot-row wrap">
-            {table.dead.map((card) => slot(card, card, 'dead', false, 'small-card'))}
-            {table.dead.length === 0 && <span className="muted small">нет</span>}
-          </div>
-        </div>
-      </div>
-
-      <div className="buttons">
-        <button onClick={() => onChange(randomFlop(table))}>Случайный флоп</button>
-        <button disabled={free < 3} onClick={() => onChange(randomNextCard(table))}>
-          {free === 4 ? 'Случайный ривер' : 'Случайный тёрн'}
-        </button>
       </div>
 
       <div className="target" role="group" aria-label="Куда класть карту">
@@ -123,6 +120,15 @@ export function CardsPanel({ table, onChange, target, onTarget }: Props): React.
           ))}
         </div>
       </div>
+      {(table.dead.length > 0 || target === 'dead') && (
+        <div className="slot-row wrap dead">
+          <span className="muted small" title="Карты, которых точно нет ни у кого и в колоде">
+            Мёртвые:
+          </span>
+          {table.dead.map((card) => slot(card, card, 'dead', false, 'small-card'))}
+          {table.dead.length === 0 && <span className="muted small">выбери карты ниже</span>}
+        </div>
+      )}
 
       <div className="picker">
         {SUIT_ORDER.map((suit) =>

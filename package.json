@@ -1,7 +1,7 @@
 {
   "name": "range-desk",
   "productName": "RangeDesk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Анализ диапазонов в холдеме",
   "author": "RangeDesk",
   "private": true,
@@ -32,6 +32,9 @@
   },
   "build": {
     "appId": "local.rangedesk.app",
+    "directories": {
+      "output": "dist/${version}"
+    },
     "files": [
       "out/**"
     ],

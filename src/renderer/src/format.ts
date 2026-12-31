@@ -7,3 +7,5 @@ export const combos = (value: number): string => upToOne.format(value)
 
 /** Изменение в процентных пунктах со знаком: "+4,2" или "−1,0". */
 export const signed = (value: number): string => `${value < 0 ? '−' : '+'}${one.format(Math.abs(value))}`
+
+export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))

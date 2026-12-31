@@ -354,10 +354,23 @@ input:not([type]) {
 .clubs {
   color: #1b7438;
 }
+.known {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
 .slots {
+  flex: 1 1 230px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 60px));
   gap: 5px;
+}
+.random {
+  white-space: nowrap;
+}
+.random button {
+  padding: 2px 4px;
+  color: var(--accent-text);
 }
 .slot-group + .slot-group {
   margin-left: 8px;
@@ -396,16 +409,13 @@ input:not([type]) {
 .mid-card.next {
   border-color: var(--accent-text);
 }
-.known {
-  display: flex;
-  gap: 18px;
-  margin: 8px 0 10px;
+.hand .slot-row {
+  margin-bottom: 2px;
 }
-.known .dead {
-  flex: 1;
-  min-width: 0;
+.dead {
+  margin-top: 8px;
 }
-.known .small-card {
+.dead .small-card {
   width: 30px;
 }
 .target {
@@ -416,14 +426,9 @@ input:not([type]) {
   white-space: nowrap;
 }
 @media (max-width: 1250px) {
-  .target > .muted {
+  .target > .muted,
+  .random > span {
     display: none;
-  }
-  .middle .buttons button {
-    padding: 5px 8px;
-  }
-  .middle .buttons {
-    gap: 6px;
   }
 }
 .picker {
@@ -480,6 +485,43 @@ input:not([type]) {
 }
 .ties {
   background: var(--muted);
+}
+
+/* Ставка */
+.odds .segmented {
+  margin-left: auto;
+}
+.amounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.amounts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.amounts input {
+  width: 58px;
+  padding: 3px 6px;
+  text-align: right;
+}
+.odds-lines {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+}
+.odds-lines td {
+  padding: 1px 0;
+}
+.odds-lines td + td {
+  padding-left: 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+.odds > .small {
+  margin-top: 4px;
 }
 
 /* Путь диапазона */
@@ -676,10 +718,133 @@ input:not([type]) {
 .legend td:first-child {
   text-align: left;
 }
-.legend input {
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+.own-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.own-title button {
+  color: var(--accent-text);
+  font-weight: 400;
+}
+.own-row {
+  display: flex;
+}
+.own-row .stat {
+  flex: 1;
+  min-width: 0;
+}
+.own-row .stat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Редактор своей категории */
+.editor {
+  width: min(620px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  padding: 18px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+}
+.editor::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.editor form {
+  display: grid;
+  gap: 12px;
+}
+.editor fieldset {
   margin: 0;
-  vertical-align: middle;
+  padding: 0;
+  border: 0;
+}
+.editor legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.templates,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.templates button,
+.chips button {
+  padding: 3px 10px;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.draws {
+  display: grid;
+  gap: 4px;
+}
+.draws > div {
+  display: grid;
+  grid-template-columns: 170px auto;
+  justify-content: start;
+  align-items: center;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.field > span:first-child {
+  flex: 0 0 110px;
+  font-weight: 600;
+}
+.field > input {
+  flex: 1;
+}
+.field .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.editor input[type='checkbox'] {
+  margin: 0;
   accent-color: var(--accent);
+}
+.editor select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.preview {
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.editor footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.editor .danger {
+  margin-right: auto;
+  color: var(--danger);
+}
+.editor .primary {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 /* График эквити */

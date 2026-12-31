@@ -1,13 +1,14 @@
 import { mkdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { BrowserWindow, Menu, app, ipcMain, shell } from 'electron'
-import type { SavedRange } from '../shared/api.ts'
-import { RangeStore } from './rangeStore.ts'
+import { join } from 'node:path'
+import { BrowserWindow, Menu, app, ipcMain, screen, shell } from 'electron'
+import { readCategory } from '../core/custom.ts'
+import { readSavedRange } from '../shared/api.ts'
+import { ListStore } from './listStore.ts'
 
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1400,
-    height: 900,
+    height: Math.min(970, screen.getPrimaryDisplay().workAreaSize.height),
     minWidth: 1120,
     minHeight: 700,
     show: false,
@@ -42,13 +43,16 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const folder = process.env['RANGEDESK_DATA'] ?? join(app.getPath('documents'), 'RangeDesk')
-    const store = new RangeStore(join(folder, 'ranges.json'))
+    const ranges = new ListStore(join(folder, 'ranges.json'), readSavedRange)
+    const categories = new ListStore(join(folder, 'categories.json'), readCategory)
 
-    ipcMain.handle('ranges:load', () => store.load())
-    ipcMain.handle('ranges:save', (_event, ranges: SavedRange[]) => store.save(ranges))
-    ipcMain.handle('ranges:open-folder', async () => {
-      await mkdir(dirname(store.file), { recursive: true })
-      const error = await shell.openPath(dirname(store.file))
+    ipcMain.handle('ranges:load', () => ranges.load())
+    ipcMain.handle('ranges:save', (_event, items: unknown) => ranges.save(items))
+    ipcMain.handle('categories:load', () => categories.load())
+    ipcMain.handle('categories:save', (_event, items: unknown) => categories.save(items))
+    ipcMain.handle('data:open-folder', async () => {
+      await mkdir(folder, { recursive: true })
+      const error = await shell.openPath(folder)
       if (error) throw new Error(error)
     })
 

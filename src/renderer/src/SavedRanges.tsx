@@ -3,14 +3,12 @@ import { COMBO_COUNT } from '../../core/cards.ts'
 import { formatRange, parseRange } from '../../core/notation.ts'
 import { totalWeight, type Range } from '../../core/range.ts'
 import type { SavedRange } from '../../shared/api.ts'
-import { percent, share } from './format.ts'
+import { messageOf, percent, share } from './format.ts'
 
 interface Props {
   range: Range
   onLoad: (range: Range) => void
 }
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 export function SavedRanges({ range, onLoad }: Props): React.JSX.Element {
   /** null — файл ещё не прочитан или не читается; сохранять в этом состоянии нельзя. */
@@ -21,8 +19,8 @@ export function SavedRanges({ range, onLoad }: Props): React.JSX.Element {
 
   useEffect(() => {
     window.desktop.loadRanges().then(
-      ({ ranges, warning }) => {
-        setSaved(ranges)
+      ({ items, warning }) => {
+        setSaved(items)
         setProblem(warning)
       },
       (error) => setProblem(`Не удалось прочитать сохранённые диапазоны: ${messageOf(error)}`)
@@ -66,7 +64,7 @@ export function SavedRanges({ range, onLoad }: Props): React.JSX.Element {
           className="quiet"
           onClick={() =>
             window.desktop
-              .openRangesFolder()
+              .openDataFolder()
               .catch((error) => setProblem(`Не удалось открыть папку: ${messageOf(error)}`))
           }
         >

@@ -7,6 +7,7 @@ import { Stats, type Brush } from './Stats.tsx'
 import { STREET_NAMES, type View } from './StreetPath.tsx'
 import { combos } from './format.ts'
 import type { Side } from './side.ts'
+import type { Categories } from './useCategories.ts'
 
 interface Props {
   side: Side
@@ -22,6 +23,8 @@ interface Props {
   spot: EquityInput | null
   spotLabel: string
   hint: string | null
+  categories: Categories
+  onCategoryDeleted: (id: string) => void
 }
 
 const TABS = [
@@ -34,6 +37,7 @@ type Tab = (typeof TABS)[number]['id']
 /** Правая колонка: попадания с группами, график эквити и карта «hotness». */
 export function DetailsPanel(props: Props): React.JSX.Element {
   const { side, view, current, flopReady, filter, anyFilter, onFilter, onResetAll, onHover, spot, spotLabel, hint } = props
+  const { categories, onCategoryDeleted } = props
   const [tab, setTab] = useState<Tab>('stats')
   const [brush, setBrush] = useState<Brush>({ group: CALL, frequency: 1 })
 
@@ -48,6 +52,8 @@ export function DetailsPanel(props: Props): React.JSX.Element {
           brush={brush}
           onBrush={setBrush}
           onHover={onHover}
+          categories={categories}
+          onCategoryDeleted={onCategoryDeleted}
         />
       ) : (
         <p className="muted">

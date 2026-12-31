@@ -67,6 +67,8 @@ export interface BoardInfo {
   countByRank: number[]
   suitCounts: number[]
   value: number
+  /** Карт на доске, от 3 до 5. */
+  cards: number
   isRiver: boolean
 }
 
@@ -87,6 +89,7 @@ export function describeBoard(board: readonly Card[]): BoardInfo {
     countByRank,
     suitCounts: suitMasks.map(popcount),
     value: evaluateMasks(...suitMasks),
+    cards: board.length,
     isRiver: board.length === 5
   }
 }

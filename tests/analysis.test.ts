@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   CALL,
+  CHECK,
   NO_FILTER,
   NO_FILTERS,
+  RAISE,
   analyze,
   setFrequency,
   type Filters,
@@ -72,8 +74,6 @@ describe('проход по улицам', () => {
 })
 
 describe('группы и частоты', () => {
-  const RAISE = 0
-  const CHECK = 2
   const build = (...rules: [CategoryId, number, number][]): StreetFilter =>
     rules.reduce((filter, [id, group, frequency]) => setFrequency(filter, id, group, frequency), NO_FILTER)
   const flopWith = (hands: string, board: string, filter: StreetFilter): ReturnType<typeof analyze>[number] =>
