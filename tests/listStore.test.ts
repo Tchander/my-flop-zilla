@@ -19,18 +19,30 @@ describe('файл со списком', () => {
   })
 
   it('сохраняет и читает обратно, последняя запись побеждает', async () => {
-    const first = [{ name: 'BTN опен', range: '22+, A2s+' }]
-    const second = [...first, { name: 'BB колл', range: 'T9s-65s' }]
+    const first: SavedRange[] = [{ name: 'BTN опен', owner: 'hero', range: '22+, A2s+' }]
+    const second: SavedRange[] = [...first, { name: 'BB колл', owner: 'villain', range: 'T9s-65s' }]
     await Promise.all([store.save(first), store.save(second)])
     expect(await store.load()).toEqual({ items: second, warning: null })
     expect(await readdir(join(folder, 'data'))).toEqual(['ranges.json'])
   })
 
   it('не записывает неверные данные', async () => {
-    await store.save([{ name: 'A', range: 'AA' }])
+    await store.save([{ name: 'A', owner: 'villain', range: 'AA' }])
     await expect(store.save([{ name: 'B' }])).rejects.toThrow()
     await expect(store.save('текст')).rejects.toThrow()
-    expect((await store.load()).items).toEqual([{ name: 'A', range: 'AA' }])
+    expect((await store.load()).items).toEqual([{ name: 'A', owner: 'villain', range: 'AA' }])
+  })
+
+  it('диапазоны из версий без групп считает моими', async () => {
+    await store.save([])
+    await writeFile(store.file, '[{"name": "UTG", "range": "66+"}, {"name": "BB", "owner": "?", "range": "AA"}]', 'utf8')
+    expect(await store.load()).toEqual({
+      items: [
+        { name: 'UTG', owner: 'hero', range: '66+' },
+        { name: 'BB', owner: 'hero', range: 'AA' }
+      ],
+      warning: null
+    })
   })
 
   it('не теряет повреждённый файл', async () => {

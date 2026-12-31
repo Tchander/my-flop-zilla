@@ -1,15 +1,21 @@
 import type { CustomCategory } from '../core/custom.ts'
 
-/** Сохранённый диапазон: имя и текстовая запись, понятная parseRange. */
+/** Чей диапазон: мой или оппонентов. */
+export type Owner = 'hero' | 'villain'
+
+/** Сохранённый диапазон: имя, чей он и текстовая запись, понятная parseRange. */
 export interface SavedRange {
   name: string
+  owner: Owner
   range: string
 }
 
 export function readSavedRange(item: unknown): SavedRange | null {
   if (typeof item !== 'object' || item === null) return null
-  const { name, range } = item as Record<string, unknown>
-  return typeof name === 'string' && typeof range === 'string' ? { name, range } : null
+  const { name, owner, range } = item as Record<string, unknown>
+  if (typeof name !== 'string' || typeof range !== 'string') return null
+  // До версии 0.5.0 групп не было; такие диапазоны считаются моими.
+  return { name, owner: owner === 'villain' ? 'villain' : 'hero', range }
 }
 
 export interface Loaded<T> {

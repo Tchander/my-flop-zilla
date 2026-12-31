@@ -45,7 +45,7 @@ export function RangePanel({ side, onSide, ...editor }: Props): React.JSX.Elemen
       </header>
       {/* key: у каждой стороны свой черновик текста и положение ползунка. */}
       <RangeEditor key={side} {...editor} />
-      <SavedRanges range={range} onLoad={onChange} />
+      <SavedRanges side={side} range={range} onLoad={onChange} />
     </section>
   )
 }

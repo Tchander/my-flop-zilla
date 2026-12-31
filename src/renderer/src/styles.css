@@ -295,20 +295,41 @@ input:not([type]) {
 }
 .save-form {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   margin-bottom: 8px;
 }
 .save-form input {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.saved h4 {
+  margin: 8px 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.saved .segmented button {
+  padding: 3px 8px;
+}
+.edit-saved {
   flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.edit-saved input {
+  flex: 1 1 130px;
   min-width: 0;
 }
 .saved li {
   display: flex;
-  gap: 4px;
-  margin-bottom: 4px;
+  gap: 2px;
+  margin-bottom: 3px;
 }
 .saved .load {
   flex: 1;
+  padding: 3px 10px;
   min-width: 0;
   display: flex;
   justify-content: space-between;
@@ -324,7 +345,7 @@ input:not([type]) {
   background: none;
   border-color: transparent;
   color: var(--muted);
-  padding: 5px 9px;
+  padding: 3px 8px;
 }
 .saved .remove.confirm {
   color: var(--danger);
