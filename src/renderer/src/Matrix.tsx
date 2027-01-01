@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { GROUPS, type StreetResult } from '../../core/analysis.ts'
 import { CELL_COMBOS, CELL_NAMES, setCell, weightByCell, type Range } from '../../core/range.ts'
 import { SuitPicker } from './SuitPicker.tsx'
+import { cellBackground, useBrush, type Layer } from './cells.ts'
 import { combos } from './format.ts'
 
 interface Props {
@@ -15,40 +16,10 @@ interface Props {
   hoveredBit: number | null
 }
 
-/** Один цвет заливки клеток и сколько комбинаций он занимает в каждой. */
-interface Layer {
-  name: string
-  color: string
-  cells: Float64Array
-}
-
-function cellBackground(layers: Layer[], cell: number, chosen: number, size: number): string {
-  const stops: string[] = []
-  let from = 0
-  for (const { color, cells } of layers) {
-    if (cells[cell] <= 0) continue
-    const to = from + (cells[cell] / size) * 100
-    stops.push(`${color} ${from}% ${to}%`)
-    from = to
-  }
-  const top = Math.max(from, (chosen / size) * 100)
-  return `linear-gradient(to top, ${[...stops, `var(--accent-dim) ${from}% ${top}%`, `var(--raised) ${top}%`].join(', ')})`
-}
-
 export function Matrix({ range, live, weight, onChange, current, hoveredBit }: Props): React.JSX.Element {
-  /** Вес, которым рисует мышь, пока зажата кнопка. */
-  const brush = useRef<number | null>(null)
+  const brush = useBrush()
   const [picking, setPicking] = useState<{ cell: number; anchor: { x: number; y: number } } | null>(null)
   const closePicker = useCallback(() => setPicking(null), [])
-  useEffect(() => {
-    const stop = (): void => void (brush.current = null)
-    window.addEventListener('pointerup', stop)
-    window.addEventListener('blur', stop)
-    return () => {
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('blur', stop)
-    }
-  }, [])
 
   const selected = useMemo(() => weightByCell(range), [range])
   /** Чем заливать клетку снизу вверх: подсвеченная категория, группы или просто живые руки. */

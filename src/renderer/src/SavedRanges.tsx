@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { COMBO_COUNT } from '../../core/cards.ts'
+import { actionNames, type Chart } from '../../core/chart.ts'
 import { formatRange, parseRange } from '../../core/notation.ts'
 import { totalWeight, type Range } from '../../core/range.ts'
 import type { Owner, SavedRange } from '../../shared/api.ts'
+import { Fold } from './Fold.tsx'
 import { messageOf, percent, share } from './format.ts'
 
 interface Props {
+  charts: Chart[]
   /** Открытая вкладка: туда загружаются диапазоны, и её группа предлагается при сохранении. */
   side: Owner
   range: Range
@@ -49,7 +52,7 @@ function OwnerPicker(props: { label: string; value: Owner; onChange: (owner: Own
   )
 }
 
-export function SavedRanges({ side, range, onLoad }: Props): React.JSX.Element {
+export function SavedRanges({ charts, side, range, onLoad }: Props): React.JSX.Element {
   /** null — файл ещё не прочитан или не читается; сохранять в этом состоянии нельзя. */
   const [saved, setSaved] = useState<SavedRange[] | null>(null)
   const [name, setName] = useState('')
@@ -105,7 +108,9 @@ export function SavedRanges({ side, range, onLoad }: Props): React.JSX.Element {
   const show = (next: Range, nextDraft: Draft | null, nextBase: Identity | null): void => {
     const unsaved = edited
       ? differs(edited) || !isSame(draft!, edited)
-      : !isEmpty && !saved?.some((item) => !differs(item))
+      : !isEmpty &&
+        !saved?.some((item) => !differs(item)) &&
+        !charts.some((chart) => chart.actions.includes(notation))
     setReplacedBy((previous) => ({ ...previous, [side]: unsaved ? { range, draft, by: next } : null }))
     setDraft(nextDraft)
     setBase(nextBase)
@@ -292,18 +297,36 @@ export function SavedRanges({ side, range, onLoad }: Props): React.JSX.Element {
         </p>
       )}
 
+      {charts.length > 0 && (
+        <Fold title="Чарты" note={charts.length}>
+          <ul>
+            {charts.map((chart) => (
+              <li key={chart.id} className="chart-row">
+                <span>{chart.name}</span>
+                {actionNames(chart).map((action, i) => (
+                  <button
+                    key={action}
+                    disabled={chart.actions[i] === ''}
+                    aria-label={`${chart.name}: ${action}`}
+                    title={`Взять «${action}» на вкладку «${TAB_NAMES[side]}»\n${chart.actions[i]}`}
+                    onClick={() => show(parseRange(chart.actions[i]).range, null, null)}
+                  >
+                    <i className={`swatch group-${i}`} />
+                    {action}
+                  </button>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      )}
       {saved &&
         GROUPS.map(({ owner, title }) => {
           const items = saved.filter((item) => item.owner === owner)
           return (
-            <section key={owner} aria-label={title}>
-              <h4>
-                {title} <span className="muted">{items.length > 0 ? items.length : 'пока пусто'}</span>
-              </h4>
-              <ul>
-                {items.map(viewRow)}
-              </ul>
-            </section>
+            <Fold key={owner} title={title} note={items.length > 0 ? items.length : 'пока пусто'}>
+              <ul>{items.map(viewRow)}</ul>
+            </Fold>
           )
         })}
     </div>

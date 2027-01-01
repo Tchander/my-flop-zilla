@@ -1,7 +1,9 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BrowserWindow, Menu, app, ipcMain, screen, shell } from 'electron'
+import { readChart } from '../core/chart.ts'
 import { readCategory } from '../core/custom.ts'
+import { readRecord } from '../core/trainer.ts'
 import { readSavedRange } from '../shared/api.ts'
 import { ListStore } from './listStore.ts'
 
@@ -14,6 +16,9 @@ function createWindow(): void {
     show: false,
     backgroundColor: '#12151b',
     title: 'RangeDesk',
+    // Вместо заголовка окна — своя полоса с разделами; кнопки окна рисует Windows.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#12151b', symbolColor: '#98a3b5', height: 36 },
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -43,13 +48,16 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const folder = process.env['RANGEDESK_DATA'] ?? join(app.getPath('documents'), 'RangeDesk')
-    const ranges = new ListStore(join(folder, 'ranges.json'), readSavedRange)
-    const categories = new ListStore(join(folder, 'categories.json'), readCategory)
-
-    ipcMain.handle('ranges:load', () => ranges.load())
-    ipcMain.handle('ranges:save', (_event, items: unknown) => ranges.save(items))
-    ipcMain.handle('categories:load', () => categories.load())
-    ipcMain.handle('categories:save', (_event, items: unknown) => categories.save(items))
+    const stores = {
+      ranges: new ListStore(join(folder, 'ranges.json'), readSavedRange),
+      categories: new ListStore(join(folder, 'categories.json'), readCategory),
+      charts: new ListStore(join(folder, 'charts.json'), readChart),
+      training: new ListStore(join(folder, 'training.json'), readRecord)
+    }
+    for (const [name, store] of Object.entries(stores)) {
+      ipcMain.handle(`${name}:load`, () => store.load())
+      ipcMain.handle(`${name}:save`, (_event, items: unknown) => store.save(items))
+    }
     ipcMain.handle('data:open-folder', async () => {
       await mkdir(folder, { recursive: true })
       const error = await shell.openPath(folder)

@@ -1,4 +1,6 @@
+import type { Chart } from '../core/chart.ts'
 import type { CustomCategory } from '../core/custom.ts'
+import type { HandRecord } from '../core/trainer.ts'
 
 /** Чей диапазон: мой или оппонентов. */
 export type Owner = 'hero' | 'villain'
@@ -30,5 +32,9 @@ export interface DesktopApi {
   saveRanges(ranges: SavedRange[]): Promise<void>
   loadCategories(): Promise<Loaded<CustomCategory>>
   saveCategories(categories: CustomCategory[]): Promise<void>
+  loadCharts(): Promise<Loaded<Chart>>
+  saveCharts(charts: Chart[]): Promise<void>
+  loadRecords(): Promise<Loaded<HandRecord>>
+  saveRecords(records: HandRecord[]): Promise<void>
   openDataFolder(): Promise<void>
 }
