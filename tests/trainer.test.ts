@@ -57,20 +57,42 @@ describe('выбор рук', () => {
     const weights = cellWeights(ranges, updateRecord([], 'c1', '99', false))
     const nines = CELL_NAMES.indexOf('99')
     let asked = 0
-    for (let n = 0; n < 4000; n++) if (COMBO_CELL[pickCombo(weights, [], random)] === nines) asked++
+    for (let n = 0; n < 4000; n++) if (COMBO_CELL[pickCombo(weights, [], null, random)] === nines) asked++
     const expected = weights[nines] / weights.reduce((a, b) => a + b, 0)
     expect(asked / 4000).toBeGreaterThan(expected * 0.7)
     expect(asked / 4000).toBeLessThan(expected * 1.3)
-    for (let n = 0; n < 500; n++) expect(handOf(pickCombo(weights, [nines], random))).not.toBe('99')
+    for (let n = 0; n < 500; n++) expect(handOf(pickCombo(weights, [nines], null, random))).not.toBe('99')
   })
 
   it('выдаёт корректную руку и на краях случайного числа', () => {
     const weights = cellWeights(ranges, [])
     for (const value of [0, 0.5, 0.9999999999999999]) {
-      const combo = pickCombo(weights, [], () => value)
+      const combo = pickCombo(weights, [], null, () => value)
       expect(combo).toBeGreaterThanOrEqual(0)
       expect(combo).toBeLessThan(1326)
     }
+  })
+})
+
+describe('ответ на 3-бет', () => {
+  const opening = parseRange('77+, AKs:0.5, AhQh').range
+
+  it('спрашивает только открытые руки, вплоть до мастей', () => {
+    const random = seeded(3)
+    const weights = cellWeights(ranges, [], opening)
+    const seen = new Set<string>()
+    for (let n = 0; n < 3000; n++) {
+      const combo = pickCombo(weights, [], opening, random)
+      expect(opening[combo]).toBeGreaterThan(0)
+      seen.add(handOf(combo))
+    }
+    expect([...seen].sort()).toEqual(['77', '88', '99', 'AA', 'AKs', 'AQs', 'JJ', 'KK', 'QQ', 'TT'])
+  })
+
+  it('не зависает, когда остались только недавние руки', () => {
+    const only = parseRange('AA').range
+    const weights = cellWeights(ranges, [], only)
+    expect(handOf(pickCombo(weights, [CELL_NAMES.indexOf('AA')], only, seeded(1)))).toBe('AA')
   })
 })
 

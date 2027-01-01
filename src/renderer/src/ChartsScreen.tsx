@@ -5,8 +5,12 @@ import {
   actionNames,
   actionRanges,
   findGaps,
+  isOpening,
+  openingRange,
+  playedRange,
   replaceAction,
   spotOf,
+  strayHands,
   type Chart,
   type SpotId
 } from '../../core/chart.ts'
@@ -19,7 +23,7 @@ import { combos, percent, share } from './format.ts'
 import type { StoredList } from './useStoredList.ts'
 
 const isSameChart = (a: Chart, b: Chart): boolean =>
-  a.name === b.name && a.actions.every((text, i) => text === b.actions[i])
+  a.name === b.name && a.from === b.from && a.actions.every((text, i) => text === b.actions[i])
 
 export function ChartsScreen({ stored }: { stored: StoredList<Chart> }): React.JSX.Element {
   const saved = useMemo(() => stored.list ?? [], [stored.list])
@@ -52,13 +56,18 @@ export function ChartsScreen({ stored }: { stored: StoredList<Chart> }): React.J
     if (original && isSameChart(next, original)) dropDraft(next.id)
     else setDrafts((previous) => ({ ...previous, [next.id]: next }))
   }
-  const create = (spot: SpotId, from?: Chart): void => {
+  const add = (parts: Omit<Chart, 'id'>): void => {
     const id = crypto.randomUUID()
-    const next: Chart = from
-      ? { ...from, id, name: `${from.name} копия` }
-      : { id, name: '', spot, actions: spotOf(spot).actions.map(() => '') }
-    setDrafts((previous) => ({ ...previous, [id]: next }))
+    setDrafts((previous) => ({ ...previous, [id]: { ...parts, id } }))
     select(id)
+  }
+  const create = (spot: SpotId, name = '', from: string | null = null): void =>
+    add({ name, spot, actions: spotOf(spot).actions.map(() => ''), from })
+  /** Открывает чарт ответа на 3-бет для этого открытия или заводит новый. */
+  const openDefence = (opening: Chart): void => {
+    const existing = all.find(({ spot, from }) => spot === 'vs3bet' && from === opening.id)
+    if (existing) select(existing.id)
+    else create('vs3bet', `${opening.name.replace(/\s*(open|опен)$/i, '')} vs 3bet`, opening.id)
   }
   const save = async (): Promise<void> => {
     if (!chart || !stored.list) return
@@ -126,6 +135,7 @@ export function ChartsScreen({ stored }: { stored: StoredList<Chart> }): React.J
         <ChartEditor
           key={chart.id}
           chart={chart}
+          charts={all}
           onChange={change}
           action={Math.min(action, chart.actions.length - 1)}
           onAction={setAction}
@@ -146,7 +156,8 @@ export function ChartsScreen({ stored }: { stored: StoredList<Chart> }): React.J
             </button>
           </div>
           <div className="buttons">
-            <button onClick={() => create(chart.spot, chart)}>Сделать копию</button>
+            {isOpening(chart) && <button onClick={() => openDefence(chart)}>Против 3-бета →</button>}
+            <button onClick={() => add({ ...chart, name: `${chart.name} копия` })}>Сделать копию</button>
             {original && (
               <button className="danger" onClick={() => void remove()} onBlur={() => setConfirming(false)}>
                 {confirming ? 'Точно удалить?' : 'Удалить'}
@@ -161,6 +172,8 @@ export function ChartsScreen({ stored }: { stored: StoredList<Chart> }): React.J
 
 interface EditorProps {
   chart: Chart
+  /** Все чарты: среди них ищется открытие, с которым этот связан. */
+  charts: Chart[]
   onChange: (chart: Chart) => void
   action: number
   onAction: (action: number) => void
@@ -170,14 +183,17 @@ interface EditorProps {
 }
 
 function ChartEditor(props: EditorProps): React.JSX.Element {
-  const { chart, onChange, action, onAction, weight, onWeight, children } = props
+  const { chart, charts, onChange, action, onAction, weight, onWeight, children } = props
   const names = actionNames(chart)
   const ranges = useMemo(() => actionRanges(chart), [chart])
-  const gaps = useMemo(() => findGaps(ranges), [ranges])
-  const totals = ranges.map(totalWeight)
+  const opening = useMemo(() => openingRange(chart, charts), [chart, charts])
+  const gaps = useMemo(() => findGaps(ranges, opening), [ranges, opening])
+  const stray = useMemo(() => strayHands(ranges, opening), [ranges, opening])
+  const totals = ranges.map((range) => totalWeight(playedRange(range, opening)))
+  const base = opening ? totalWeight(opening) : COMBO_COUNT
   const rows = [
     ...names.map((name, i) => ({ name, kind: `group-${i}`, count: totals[i] })),
-    { name: FOLD, kind: 'rest', count: COMBO_COUNT - totals.reduce((sum, count) => sum + count, 0) }
+    { name: FOLD, kind: 'rest', count: base - totals.reduce((sum, count) => sum + count, 0) }
   ]
 
   return (
@@ -191,6 +207,22 @@ function ChartEditor(props: EditorProps): React.JSX.Element {
           value={chart.name}
           onChange={(event) => onChange({ ...chart, name: event.target.value })}
         />
+        {chart.spot === 'vs3bet' && (
+          <label className="opening">
+            <span>Моё открытие</span>
+            <select
+              value={opening ? chart.from! : ''}
+              onChange={(event) => onChange({ ...chart, from: event.target.value || null })}
+            >
+              <option value="">не указано</option>
+              {charts.filter(isOpening).map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name || 'Без названия'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="brush">
           <div className="segmented groups" role="group" aria-label="Действие">
             {names.map((name, i) => (
@@ -212,6 +244,7 @@ function ChartEditor(props: EditorProps): React.JSX.Element {
         <ChartMatrix
           names={names}
           ranges={ranges}
+          opening={opening}
           edit={{ action, weight, onChange: (range) => onChange(replaceAction(chart, action, range)) }}
         />
         <RangeText
@@ -243,7 +276,7 @@ function ChartEditor(props: EditorProps): React.JSX.Element {
                   {name}
                 </td>
                 <td>
-                  <strong>{percent(share(count, COMBO_COUNT))}</strong>
+                  <strong>{percent(share(count, base))}</strong>
                 </td>
                 <td className="muted">{combos(count)} комб.</td>
               </tr>
@@ -251,6 +284,13 @@ function ChartEditor(props: EditorProps): React.JSX.Element {
           </tbody>
         </table>
 
+        {opening && <p className="muted small">Проценты — от рук, которые ты открываешь ({combos(base)} комб.).</p>}
+        {stray.length > 0 && (
+          <div className="gaps" role="status">
+            <h3>Эти руки ты не открываешь</h3>
+            <p>{stray.join(', ')}. В расчёты и тренажёр они не попадают.</p>
+          </div>
+        )}
         {gaps.length > 0 && (
           <div className="gaps" role="status">
             <h3>Проверь, не пропустил ли</h3>

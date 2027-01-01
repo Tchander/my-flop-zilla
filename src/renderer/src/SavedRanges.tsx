@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { COMBO_COUNT } from '../../core/cards.ts'
-import { actionNames, type Chart } from '../../core/chart.ts'
+import { actionNames, actionRanges, openingRange, playedRange, type Chart } from '../../core/chart.ts'
 import { formatRange, parseRange } from '../../core/notation.ts'
 import { totalWeight, type Range } from '../../core/range.ts'
 import type { Owner, SavedRange } from '../../shared/api.ts'
@@ -92,6 +92,15 @@ export function SavedRanges({ charts, side, range, onLoad }: Props): React.JSX.E
   const find = (identity: Identity | null): SavedRange | null =>
     (identity && saved?.find((item) => isSame(item, identity))) ?? null
   const notation = useMemo(() => formatRange(range), [range])
+  /** Диапазоны действий каждого чарта; у ответа на 3-бет — только руки, которые открывались. */
+  const chartActions = useMemo(
+    () =>
+      charts.map((chart) => {
+        const opening = openingRange(chart, charts)
+        return { chart, texts: actionRanges(chart).map((action) => formatRange(playedRange(action, opening))) }
+      }),
+    [charts]
+  )
   const isEmpty = notation === ''
   /** Отличаются ли руки в матрице от сохранённых. Сравниваем записи: в файле веса округлены. */
   const differs = (item: SavedRange): boolean => formatRange(parseRange(item.range).range) !== notation
@@ -110,7 +119,7 @@ export function SavedRanges({ charts, side, range, onLoad }: Props): React.JSX.E
       ? differs(edited) || !isSame(draft!, edited)
       : !isEmpty &&
         !saved?.some((item) => !differs(item)) &&
-        !charts.some((chart) => chart.actions.includes(notation))
+        !chartActions.some(({ texts }) => texts.includes(notation))
     setReplacedBy((previous) => ({ ...previous, [side]: unsaved ? { range, draft, by: next } : null }))
     setDraft(nextDraft)
     setBase(nextBase)
@@ -300,16 +309,16 @@ export function SavedRanges({ charts, side, range, onLoad }: Props): React.JSX.E
       {charts.length > 0 && (
         <Fold title="Чарты" note={charts.length}>
           <ul>
-            {charts.map((chart) => (
+            {chartActions.map(({ chart, texts }) => (
               <li key={chart.id} className="chart-row">
                 <span>{chart.name}</span>
                 {actionNames(chart).map((action, i) => (
                   <button
                     key={action}
-                    disabled={chart.actions[i] === ''}
+                    disabled={texts[i] === ''}
                     aria-label={`${chart.name}: ${action}`}
-                    title={`Взять «${action}» на вкладку «${TAB_NAMES[side]}»\n${chart.actions[i]}`}
-                    onClick={() => show(parseRange(chart.actions[i]).range, null, null)}
+                    title={`Взять «${action}» на вкладку «${TAB_NAMES[side]}»\n${texts[i]}`}
+                    onClick={() => show(parseRange(texts[i]).range, null, null)}
                   >
                     <i className={`swatch group-${i}`} />
                     {action}

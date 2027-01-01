@@ -1,7 +1,7 @@
 {
   "name": "range-desk",
   "productName": "RangeDesk",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Анализ диапазонов в холдеме",
   "author": "RangeDesk",
   "private": true,

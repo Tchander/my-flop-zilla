@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { actionRanges, findGaps, readChart, replaceAction, splitOf, type Chart } from '../src/core/chart.ts'
+import {
+  actionRanges,
+  findGaps,
+  openingRange,
+  playedRange,
+  readChart,
+  replaceAction,
+  splitOf,
+  strayHands,
+  type Chart
+} from '../src/core/chart.ts'
 import { CELL_COMBOS, CELL_NAMES } from '../src/core/range.ts'
 import { parseRange } from '../src/core/notation.ts'
 
-const chart = (...actions: string[]): Chart => ({ id: 'c1', name: 'BB vs BTN', spot: 'vsOpen', actions })
+const chart = (...actions: string[]): Chart => ({ id: 'c1', name: 'BB vs BTN', spot: 'vsOpen', actions, from: null })
 const combo = (hand: string): number => CELL_COMBOS[CELL_NAMES.indexOf(hand)][0]
 const split = (c: Chart, hand: string): number[] => splitOf(actionRanges(c), combo(hand))
 const gaps = (...actions: string[]): string[] => findGaps(actionRanges(chart(...actions))).map((gap) => gap.hand)
@@ -47,7 +57,42 @@ describe('пропущенные руки', () => {
   })
 })
 
+describe('ответ на 3-бет', () => {
+  const opening: Chart = { id: 'o1', name: 'UTG open', spot: 'open', actions: ['88+, AKs, ATs:0.5, AQo+'], from: null }
+  const defence: Chart = { id: 'd1', name: 'UTG vs 3bet', spot: 'vs3bet', actions: ['KK+, ATs:0.5', 'QQ-99'], from: 'o1' }
+  const opened = openingRange(defence, [opening, defence])
+
+  it('частоты относятся к открытым рукам', () => {
+    const [fourBet] = actionRanges(defence)
+    expect(playedRange(fourBet, opened)[combo('ATs')]).toBe(0.25)
+    expect(playedRange(fourBet, opened)[combo('AA')]).toBe(1)
+    expect(playedRange(fourBet, null)[combo('ATs')]).toBe(0.5)
+  })
+
+  it('без связи или после удаления открытия диапазона нет', () => {
+    expect(openingRange({ ...defence, from: null }, [opening])).toBeNull()
+    expect(openingRange(defence, [])).toBeNull()
+    expect(openingRange({ ...defence, from: 'd1' }, [opening, defence])).toBeNull()
+  })
+
+  it('показывает руки, которые не открываются', () => {
+    expect(strayHands(actionRanges(defence), opened)).toEqual([])
+    expect(strayHands(actionRanges({ ...defence, actions: ['KK+, A5s', '22'] }), opened)).toEqual(['A5s', '22'])
+  })
+
+  it('не считает пропуском руки вне опена', () => {
+    const ranges = actionRanges({ ...defence, actions: ['', 'QQ+, TT, 77'] })
+    expect(findGaps(ranges, opened).map(({ hand }) => hand)).toEqual(['JJ'])
+  })
+})
+
 describe('чтение чарта', () => {
+  it('у чартов прежней версии связи нет', () => {
+    const { from: _from, ...old } = chart('QQ+', 'JJ-22')
+    expect(readChart(old)?.from).toBeNull()
+    expect(readChart({ ...old, from: 'o1' })?.from).toBe('o1')
+  })
+
   it('принимает верный и отвергает испорченный', () => {
     const c = chart('QQ+', 'JJ-22')
     expect(readChart(JSON.parse(JSON.stringify({ ...c, extra: 1 })))).toEqual(c)

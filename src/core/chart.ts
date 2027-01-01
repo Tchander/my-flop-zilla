@@ -19,7 +19,14 @@ export interface Chart {
   spot: SpotId
   /** В порядке действий спота. Веса одной руки в сумме не больше 1. */
   actions: string[]
+  /**
+   * Для ответа на 3-бет — id чарта открытия. Частоты тогда относятся к уже открытым рукам:
+   * рука с опеном 50% и коллом 50% доходит до флопа в 25% случаев.
+   */
+  from: string | null
 }
+
+export const isOpening = ({ spot }: Pick<Chart, 'spot'>): boolean => spot === 'open' || spot === 'openOrLimp'
 
 export const spotOf = (id: SpotId): (typeof SPOTS)[number] => SPOTS.find((spot) => spot.id === id)!
 export const actionNames = (chart: Pick<Chart, 'spot'>): readonly string[] => spotOf(chart.spot).actions
@@ -47,6 +54,24 @@ export function replaceAction(chart: Chart, index: number, next: Range): Chart {
   return { ...chart, actions: ranges.map(formatRange) }
 }
 
+/** Руки, которые открывались рейзом, для связанного чарта; null — связи нет. */
+export function openingRange(chart: Chart, charts: readonly Chart[]): Range | null {
+  const opening = chart.spot === 'vs3bet' && charts.find(({ id }) => id === chart.from)
+  return opening && isOpening(opening) ? parseRange(opening.actions[0]).range : null
+}
+
+/** Диапазон действия с учётом того, как часто рука вообще открывается. */
+export const playedRange = (action: Range, opening: Range | null): Range =>
+  opening ? action.map((share, combo) => tidy(share * opening[combo])) : action
+
+/** Руки, у которых в чарте есть действие, хотя они не открываются. */
+export const strayHands = (ranges: readonly Range[], opening: Range | null): string[] =>
+  opening
+    ? CELL_NAMES.filter((_, cell) =>
+        CELL_COMBOS[cell].some((combo) => opening[combo] === 0 && ranges.some((range) => range[combo] > 0))
+      )
+    : []
+
 /** Доли действий для комбинации; последняя — пас. В сумме 1. */
 export function splitOf(ranges: readonly Range[], combo: number): number[] {
   const shares = ranges.map((range) => range[combo])
@@ -62,14 +87,16 @@ export interface Gap {
 /**
  * Руки, которые играют реже, чем более слабая соседка: 99 выброшены, а 88 в игре.
  * Обычно это пропуск, а не замысел. Исключение — A6 рядом с A5: у пятёрки есть стрит-дро.
+ * Руки, которые не открываются, не сравниваются.
  */
-export function findGaps(ranges: readonly Range[]): Gap[] {
+export function findGaps(ranges: readonly Range[], opening: Range | null = null): Gap[] {
   const played = Array.from({ length: CELL_COUNT }, (_, cell) => {
-    const combos = CELL_COMBOS[cell]
+    const combos = CELL_COMBOS[cell].filter((combo) => !opening || opening[combo] > 0)
     return combos.reduce((sum, combo) => sum + 1 - splitOf(ranges, combo).at(-1)!, 0) / combos.length
   })
   const gaps: Gap[] = []
   const compare = (strong: number, weak: number): void => {
+    // Клетки без открытых рук дают NaN, и сравнение для них ложно.
     if (played[strong] < played[weak] - 1e-6) gaps.push({ hand: CELL_NAMES[strong], weaker: CELL_NAMES[weak] })
   }
   const ace = GRID - 1
@@ -88,10 +115,10 @@ export function findGaps(ranges: readonly Range[]): Gap[] {
 /** Проверяет прочитанное из файла; null — запись не подходит. */
 export function readChart(item: unknown): Chart | null {
   if (typeof item !== 'object' || item === null) return null
-  const { id, name, spot, actions } = item as Record<string, unknown>
+  const { id, name, spot, actions, from } = item as Record<string, unknown>
   const known = SPOTS.find((s) => s.id === spot)
   if (typeof id !== 'string' || id === '' || typeof name !== 'string' || !known) return null
   if (!Array.isArray(actions) || actions.length !== known.actions.length) return null
   if (!actions.every((text) => typeof text === 'string')) return null
-  return { id, name, spot: known.id, actions: [...actions] }
+  return { id, name, spot: known.id, actions: [...actions], from: typeof from === 'string' ? from : null }
 }

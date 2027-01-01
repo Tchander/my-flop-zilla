@@ -214,6 +214,10 @@ button.quiet:hover:not(:disabled) {
 .static .cell {
   cursor: default;
 }
+.cell.outside {
+  opacity: 0.3;
+  cursor: default;
+}
 .cell.focus {
   outline: 3px solid var(--text);
   outline-offset: -1px;
@@ -1127,6 +1131,19 @@ button.danger {
 .chart-editor .range-text {
   field-sizing: content;
   max-height: 110px;
+}
+.opening {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.opening select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
 }
 .chart-name {
   font-size: 16px;

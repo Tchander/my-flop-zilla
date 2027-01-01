@@ -42,13 +42,20 @@ export function updateRecord(
 /**
  * Как часто спрашивать каждую клетку. Чаще всего — границы чарта, где соседняя рука
  * играется иначе; очевидный мусор редко. Руки с ошибками повторяются, пока не выучены.
+ * Если задано открытие, спрашиваются только открытые руки.
  */
-export function cellWeights(ranges: readonly Range[], records: readonly HandRecord[]): number[] {
+export function cellWeights(
+  ranges: readonly Range[],
+  records: readonly HandRecord[],
+  opening: Range | null = null
+): number[] {
+  const isOpened = CELL_COMBOS.map((combos) => !opening || combos.some((combo) => opening[combo] > 0))
   const splits = CELL_COMBOS.map((combos) => splitOf(ranges, combos[0]))
   const fold = ranges.length
   const byHand = new Map(records.map((record) => [record.hand, record]))
 
   return Array.from({ length: CELL_COUNT }, (_, cell) => {
+    if (!isOpened[cell]) return 0
     const row = Math.floor(cell / GRID)
     const col = cell % GRID
     const neighbours = [
@@ -59,7 +66,7 @@ export function cellWeights(ranges: readonly Range[], records: readonly HandReco
       // Пары и коннекторы соседствуют по диагонали: 77 и 66, T9s и 98s.
       row > 0 && col > 0 && cell - GRID - 1,
       row < GRID - 1 && col < GRID - 1 && cell + GRID + 1
-    ].filter((other) => other !== false)
+    ].filter((other): other is number => other !== false && isOpened[other])
     const isEdge = neighbours.some((other) => splits[other].some((share, i) => share !== splits[cell][i]))
     const base = isEdge ? 6 : splits[cell][fold] === 1 ? 0.5 : 2
 
@@ -71,12 +78,19 @@ export function cellWeights(ranges: readonly Range[], records: readonly HandReco
 }
 
 /** Случайная комбинация с учётом весов клеток; `recent` — клетки, которые только что спрашивали. */
-export function pickCombo(weights: readonly number[], recent: readonly number[], random = Math.random): number {
-  const allowed = weights.map((weight, cell) => (recent.includes(cell) ? 0 : weight))
+export function pickCombo(
+  weights: readonly number[],
+  recent: readonly number[],
+  opening: Range | null = null,
+  random = Math.random
+): number {
+  const rest = weights.map((weight, cell) => (recent.includes(cell) ? 0 : weight))
+  // В крошечном чарте могли остаться только недавние руки.
+  const allowed = rest.some((weight) => weight > 0) ? rest : weights
   let point = random() * allowed.reduce((sum, weight) => sum + weight, 0)
   let cell = allowed.findIndex((weight) => (point -= weight) < 0)
   if (cell < 0) cell = allowed.findLastIndex((weight) => weight > 0)
-  const combos = CELL_COMBOS[cell]
+  const combos = CELL_COMBOS[cell].filter((combo) => !opening || opening[combo] > 0)
   return combos[Math.floor(random() * combos.length)]
 }
 

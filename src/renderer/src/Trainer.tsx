@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMBO_HI, COMBO_LO, RANKS, SUIT_SYMBOLS, rankOf, suitOf, type Card } from '../../core/cards.ts'
-import { FOLD, actionNames, actionRanges, splitOf, spotOf, type Chart } from '../../core/chart.ts'
+import { FOLD, actionNames, actionRanges, openingRange, splitOf, spotOf, type Chart } from '../../core/chart.ts'
 import { CELL_COMBOS, CELL_NAMES, COMBO_CELL } from '../../core/range.ts'
 import {
   cellWeights,
@@ -56,7 +56,15 @@ export function Trainer({ charts, active }: Props): React.JSX.Element {
   const recent = useRef<Question[]>([])
 
   // В пустом чарте любой ответ — пас, спрашивать там нечего.
-  const ready = useMemo(() => (charts ?? []).filter((chart) => chart.actions.some((text) => text !== '')), [charts])
+  const ready = useMemo(
+    () =>
+      (charts ?? []).filter(
+        (chart) =>
+          chart.actions.some((text) => text !== '') &&
+          (openingRange(chart, charts ?? [])?.some((weight) => weight > 0) ?? true)
+      ),
+    [charts]
+  )
   const pool = ready.filter(({ id }) => !excluded.includes(id))
   const chart = ready.find(({ id }) => id === question?.chartId) ?? null
   const ranges = useMemo(() => (chart ? actionRanges(chart) : []), [chart])
@@ -69,12 +77,14 @@ export function Trainer({ charts, active }: Props): React.JSX.Element {
       return
     }
     const next = pool[Math.floor(Math.random() * pool.length)]
+    const opening = openingRange(next, charts ?? [])
     const weights = cellWeights(
       actionRanges(next),
-      records.filter((record) => record.chart === next.id)
+      records.filter((record) => record.chart === next.id),
+      opening
     )
     const skip = recent.current.filter(({ chartId }) => chartId === next.id).map(({ combo }) => COMBO_CELL[combo])
-    const asked = { chartId: next.id, combo: pickCombo(weights, skip) }
+    const asked = { chartId: next.id, combo: pickCombo(weights, skip, opening) }
     recent.current = [asked, ...recent.current].slice(0, REMEMBER)
     setQuestion(asked)
   }
@@ -232,7 +242,12 @@ export function Trainer({ charts, active }: Props): React.JSX.Element {
             <header className="panel-head">
               <h2>{chart.name}</h2>
             </header>
-            <ChartMatrix names={actionNames(chart)} ranges={ranges} focus={COMBO_CELL[question.combo]} />
+            <ChartMatrix
+              names={actionNames(chart)}
+              ranges={ranges}
+              opening={openingRange(chart, charts ?? [])}
+              focus={COMBO_CELL[question.combo]}
+            />
           </>
         ) : (
           <>
